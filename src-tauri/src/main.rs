@@ -17,6 +17,12 @@ fn desktop_info(window: tauri::WebviewWindow) -> openswitch::Result<serde_json::
     )
 }
 fn main() {
+    if std::env::args().nth(1).as_deref() == Some("--guardian") {
+        if openswitch::runtime::guardian().is_err() {
+            std::process::exit(1)
+        }
+        return;
+    }
     tauri::Builder::default()
         .invoke_handler(tauri::generate_handler![desktop_info])
         .run(tauri::generate_context!())
