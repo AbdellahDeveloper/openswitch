@@ -25,4 +25,3 @@ function Separator({
 }
 
 export { Separator }
-

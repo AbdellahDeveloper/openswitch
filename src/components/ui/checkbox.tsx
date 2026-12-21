@@ -27,4 +27,3 @@ function Checkbox({
 }
 
 export { Checkbox }
-

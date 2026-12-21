@@ -32,6 +32,7 @@ Invoke-CheckedCommand bun @("run","build")
 $manifest = "src-tauri/Cargo.toml"
 Invoke-CheckedCommand cargo @("fmt","--manifest-path",$manifest,"--","--check")
 Invoke-CheckedCommand cargo @("build","--locked","--manifest-path",$manifest,"-j","1")
+& "$PSScriptRoot\verify-build.ps1"
 if ($Action -eq "build") { exit }
 Invoke-CheckedCommand cargo @("test","--locked","--manifest-path",$manifest,"-j","1")
 Invoke-CheckedCommand bun @("test","./tests/unit")
@@ -40,5 +41,3 @@ if ($Action -eq "test") {
     Invoke-CheckedCommand bun @("run","e2e")
     & "$PSScriptRoot\smoke.ps1"
 }
-
-
