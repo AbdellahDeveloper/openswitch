@@ -1,0 +1,34 @@
+{
+  "productName": "OpenSwitch",
+  "version": "0.1.0",
+  "identifier": "dev.openswitch.desktop",
+  "build": {
+    "beforeBuildCommand": "bun run build",
+    "frontendDist": "../dist",
+    "beforeDevCommand": "bun run build"
+  },
+  "app": {
+    "windows": [
+      {
+        "title": "OpenSwitch",
+        "width": 1230,
+        "height": 810,
+        "minWidth": 890,
+        "minHeight": 620,
+        "visible": false
+      }
+    ],
+    "security": {
+      "csp": "default-src 'self'; connect-src ipc: http://ipc.localhost; style-src 'self' 'unsafe-inline'; img-src 'self' data: asset: http://asset.localhost"
+    }
+  },
+  "bundle": {
+    "active": true,
+    "targets": [
+      "nsis"
+    ],
+    "icon": [
+      "icons/icon.ico"
+    ]
+  }
+}
