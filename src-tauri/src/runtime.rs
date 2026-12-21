@@ -1,0 +1,501 @@
+//! One private named Windows job per run. The guardian keeps a second handle
+//! alive across GUI exits. A DPAPI receipt describes ownership, never a command.
+use crate::{
+    recipe::{plan, Plan},
+    store::*,
+    Result,
+};
+use serde::{Deserialize, Serialize};
+use std::{
+    collections::HashMap,
+    fs,
+    io::{Read, Write},
+    mem::size_of,
+    os::windows::{
+        io::{AsRawHandle, FromRawHandle, OwnedHandle},
+        process::CommandExt,
+    },
+    path::{Path, PathBuf},
+    process::{Command, Stdio},
+    ptr::{null, null_mut},
+    thread::sleep,
+    time::{Duration, Instant},
+};
+use uuid::Uuid;
+use windows_sys::Win32::{
+    Foundation::*,
+    System::{JobObjects::*, Threading::*},
+};
+fn os() -> String {
+    std::io::Error::last_os_error().to_string()
+}
+fn wide(text: &str) -> Vec<u16> {
+    text.encode_utf16().chain([0]).collect()
+}
+fn owned(raw: HANDLE) -> Result<OwnedHandle> {
+    if raw.is_null() || raw == INVALID_HANDLE_VALUE {
+        Err(os())
+    } else {
+        Ok(unsafe { OwnedHandle::from_raw_handle(raw) })
+    }
+}
+fn quote(s: &str) -> String {
+    let mut r = String::from("\"");
+    let mut n = 0;
+    for ch in s.chars() {
+        if ch == '\\' {
+            n += 1;
+            continue;
+        }
+        r.push_str(&"\\".repeat(if ch == '"' { 2 * n + 1 } else { n }));
+        n = 0;
+        r.push(ch);
+    }
+    r.push_str(&"\\".repeat(2 * n));
+    r.push('"');
+    r
+}
+fn stamp(h: HANDLE) -> Result<u64> {
+    let (mut a, mut b, mut c, mut d) = (
+        FILETIME::default(),
+        FILETIME::default(),
+        FILETIME::default(),
+        FILETIME::default(),
+    );
+    if unsafe { GetProcessTimes(h, &mut a, &mut b, &mut c, &mut d) } == 0 {
+        return Err(os());
+    }
+    Ok((a.dwHighDateTime as u64) << 32 | a.dwLowDateTime as u64)
+}
+fn process(pid: u32) -> Result<OwnedHandle> {
+    owned(unsafe { OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, 0, pid) })
+}
+#[derive(Serialize, Deserialize, Clone, Debug)]
+pub struct Identity {
+    pub pid: u32,
+    pub created: u64,
+}
+impl Identity {
+    fn from(pid: u32) -> Result<Self> {
+        Ok(Self {
+            pid,
+            created: stamp(process(pid)?.as_raw_handle())?,
+        })
+    }
+    fn verify(&self) -> Result<OwnedHandle> {
+        let p = process(self.pid)?;
+        let mut exit = 0;
+        if stamp(p.as_raw_handle())? != self.created
+            || unsafe { GetExitCodeProcess(p.as_raw_handle(), &mut exit) } == 0
+            || exit != STILL_ACTIVE as u32
+        {
+            return Err("Process identity changed".into());
+        }
+        Ok(p)
+    }
+}
+pub struct Job(OwnedHandle);
+impl Job {
+    fn handle(&self) -> HANDLE {
+        self.0.as_raw_handle()
+    }
+    fn name(run: Uuid, role: &str) -> Vec<u16> {
+        wide(&format!("Local\\OpenSwitch-{}-{role}", run.simple()))
+    }
+    pub fn open(run: Uuid, role: &str) -> Result<Option<Self>> {
+        // JOB_OBJECT_QUERY and JOB_OBJECT_TERMINATE
+        let raw = unsafe { OpenJobObjectW(4 | 8, 0, Self::name(run, role).as_ptr()) };
+        if raw.is_null() && unsafe { GetLastError() } == ERROR_FILE_NOT_FOUND {
+            return Ok(None);
+        }
+        let job = Self(owned(raw)?);
+        let mut info = JOBOBJECT_EXTENDED_LIMIT_INFORMATION::default();
+        unsafe {
+            if QueryInformationJobObject(
+                job.handle(),
+                JobObjectExtendedLimitInformation,
+                (&mut info as *mut JOBOBJECT_EXTENDED_LIMIT_INFORMATION).cast(),
+                size_of::<JOBOBJECT_EXTENDED_LIMIT_INFORMATION>() as u32,
+                null_mut(),
+            ) == 0
+                || info.BasicLimitInformation.LimitFlags != JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE
+            {
+                return Err("Unexpected job policy".into());
+            }
+        }
+        Ok(Some(job))
+    }
+    pub fn create(run: Uuid, role: &str) -> Result<Self> {
+        let name = Self::name(run, role);
+        unsafe {
+            SetLastError(0);
+            let raw = CreateJobObjectW(null(), name.as_ptr());
+            let code = GetLastError();
+            let job = Self(owned(raw)?);
+            if code == ERROR_ALREADY_EXISTS {
+                return Err("Duplicate run identifier".into());
+            }
+            let mut info = JOBOBJECT_EXTENDED_LIMIT_INFORMATION::default();
+            info.BasicLimitInformation.LimitFlags = JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE;
+            if SetInformationJobObject(
+                job.handle(),
+                JobObjectExtendedLimitInformation,
+                (&info as *const JOBOBJECT_EXTENDED_LIMIT_INFORMATION).cast(),
+                size_of::<JOBOBJECT_EXTENDED_LIMIT_INFORMATION>() as u32,
+            ) == 0
+            {
+                return Err(os());
+            }
+            Ok(job)
+        }
+    }
+    pub fn contains(&self, pid: u32) -> bool {
+        let Ok(p) = process(pid) else { return false };
+        let mut yes = 0;
+        unsafe { IsProcessInJob(p.as_raw_handle(), self.handle(), &mut yes) != 0 && yes != 0 }
+    }
+    pub fn active(&self) -> Result<u32> {
+        let mut info = JOBOBJECT_BASIC_ACCOUNTING_INFORMATION::default();
+        if unsafe {
+            QueryInformationJobObject(
+                self.handle(),
+                JobObjectBasicAccountingInformation,
+                (&mut info as *mut JOBOBJECT_BASIC_ACCOUNTING_INFORMATION).cast(),
+                size_of::<JOBOBJECT_BASIC_ACCOUNTING_INFORMATION>() as u32,
+                null_mut(),
+            )
+        } == 0
+        {
+            return Err(os());
+        }
+        Ok(info.ActiveProcesses)
+    }
+    pub fn stop(&self) -> Result<()> {
+        if self.active()? != 0 && unsafe { TerminateJobObject(self.handle(), 0) } == 0 {
+            return Err(os());
+        }
+        let deadline = Instant::now() + Duration::from_secs(5);
+        while self.active()? != 0 {
+            if Instant::now() > deadline {
+                return Err("Termination is unconfirmed".into());
+            }
+            sleep(Duration::from_millis(25))
+        }
+        Ok(())
+    }
+    pub fn start(&self, p: &Plan) -> Result<Identity> {
+        let exe = p.exe.to_str().ok_or("Invalid executable path")?;
+        let line = std::iter::once(exe)
+            .chain(p.args.iter().map(String::as_str))
+            .map(quote)
+            .collect::<Vec<_>>()
+            .join(" ");
+        if line.contains('\0') || line.encode_utf16().count() >= 32767 {
+            return Err("Invalid or oversized command line".into());
+        }
+        let mut cmd = wide(&line);
+        let mut env = Vec::new();
+        for (k, v) in &p.env {
+            if v.contains('\0') || k.contains(['\0', '=']) {
+                return Err("Invalid environment".into());
+            }
+            env.extend(wide(&format!("{k}={v}")));
+        }
+        env.push(0);
+        let exe = wide(exe);
+        let cwd = wide(p.cwd.to_str().ok_or("Invalid working directory")?);
+        let si = STARTUPINFOW {
+            cb: size_of::<STARTUPINFOW>() as u32,
+            ..Default::default()
+        };
+        let mut pi = PROCESS_INFORMATION::default();
+        // No handles inherited. Never resume a target outside its assigned job.
+        unsafe {
+            if CreateProcessW(
+                exe.as_ptr(),
+                cmd.as_mut_ptr(),
+                null(),
+                null(),
+                0,
+                CREATE_SUSPENDED | CREATE_UNICODE_ENVIRONMENT | CREATE_NO_WINDOW,
+                env.as_ptr().cast(),
+                cwd.as_ptr(),
+                &si,
+                &mut pi,
+            ) == 0
+            {
+                return Err(os());
+            }
+            let process = owned(pi.hProcess)?;
+            let thread = owned(pi.hThread)?;
+            if AssignProcessToJobObject(self.handle(), process.as_raw_handle()) == 0
+                || ResumeThread(thread.as_raw_handle()) == u32::MAX
+            {
+                let e = os();
+                TerminateProcess(process.as_raw_handle(), 1);
+                return Err(e);
+            }
+            Ok(Identity {
+                pid: pi.dwProcessId,
+                created: stamp(process.as_raw_handle())?,
+            })
+        }
+    }
+}
+#[derive(Serialize, Deserialize, Clone, Debug)]
+pub struct Receipt {
+    pub profile: Uuid,
+    pub revision: u64,
+    pub run: Uuid,
+    pub root: Identity,
+    pub guardian: Identity,
+    pub manager: u32,
+}
+impl Receipt {
+    fn path(&self, base: &Path) -> PathBuf {
+        base.join("runtime").join(format!("{}.run", self.profile))
+    }
+    fn load(base: &Path, id: Uuid) -> Result<Option<Self>> {
+        let path = base.join("runtime").join(format!("{id}.run"));
+        if !path.try_exists().map_err(err)? {
+            return Ok(None);
+        }
+        let r: Self = serde_json::from_slice(&protect(
+            &read_limited(&path, 32768)?,
+            &format!("run/{id}"),
+            true,
+        )?)
+        .map_err(err)?;
+        if r.profile != id || r.run.is_nil() {
+            return Err("Invalid receipt".into());
+        }
+        Ok(Some(r))
+    }
+    fn write(&self, base: &Path) -> Result<()> {
+        ensure(&base.join("runtime"))?;
+        atomic(
+            &self.path(base),
+            &protect(
+                &serde_json::to_vec(self).map_err(err)?,
+                &format!("run/{}", self.profile),
+                false,
+            )?,
+        )
+    }
+}
+pub fn guardian() -> Result<()> {
+    let mut s = vec![];
+    std::io::stdin()
+        .take(32768)
+        .read_to_end(&mut s)
+        .map_err(err)?;
+    let r: Receipt = serde_json::from_slice(&s).map_err(err)?;
+    if r.guardian.pid != std::process::id() {
+        return Err("Guardian mismatch".into());
+    }
+    r.guardian.verify()?;
+    let job = Job::open(r.run, "app")?.ok_or("Run closed")?;
+    if job.active()? == 0 {
+        return Err("Application closed".into());
+    }
+    println!("READY {}", r.run);
+    std::io::stdout().flush().map_err(err)?;
+    while job.active()? != 0 {
+        sleep(Duration::from_millis(250))
+    }
+    Ok(())
+}
+fn hold(r: &mut Receipt, executable: &Path) -> Result<()> {
+    let mut g = Command::new(executable)
+        .arg("--guardian")
+        .creation_flags(CREATE_NO_WINDOW)
+        .stdin(Stdio::piped())
+        .stdout(Stdio::piped())
+        .stderr(Stdio::null())
+        .spawn()
+        .map_err(err)?;
+    let result = (|| {
+        r.guardian = Identity::from(g.id())?;
+        g.stdin
+            .take()
+            .ok_or("No guardian pipe")?
+            .write_all(&serde_json::to_vec(r).map_err(err)?)
+            .map_err(err)?;
+        let mut pipe = g.stdout.take().ok_or("Missing acknowledgment")?;
+        let expected = format!("READY {}", r.run);
+        let (tx, rx) = std::sync::mpsc::channel();
+        std::thread::spawn(move || {
+            use std::io::BufRead;
+            let mut line = String::new();
+            if std::io::BufReader::new((&mut pipe).take(128))
+                .read_line(&mut line)
+                .is_ok()
+            {
+                let _ = tx.send(line);
+            }
+        });
+        if rx.recv_timeout(Duration::from_secs(8)).map_err(err)?.trim() != expected {
+            return Err("Guardian did not acknowledge run".into());
+        }
+        Ok(())
+    })();
+    if result.is_err() {
+        let _ = g.kill();
+        let _ = g.wait();
+    }
+    result
+}
+#[derive(Default)]
+pub struct Runtime {
+    handles: HashMap<Uuid, Job>,
+}
+impl Runtime {
+    pub fn status(&mut self, s: &Store, id: Uuid) -> Result<Option<Receipt>> {
+        let Some(r) = Receipt::load(&s.root, id)? else {
+            if self.handles.contains_key(&id) {
+                return Err("Missing run receipt".into());
+            }
+            return Ok(None);
+        };
+        let job = Job::open(r.run, "app")?;
+        if job.as_ref().map(|j| j.active()).transpose()?.unwrap_or(0) == 0 {
+            self.handles.remove(&id);
+            fs::remove_file(r.path(&s.root)).map_err(err)?;
+            return Ok(None);
+        }
+        if s.catalog.profile(id)?.revision != r.revision {
+            return Err("Running profile changed".into());
+        }
+        let job = job.unwrap();
+        if !self.handles.contains_key(&id) {
+            r.guardian.verify()?;
+            if let Ok(p) = r.root.verify() {
+                if !job.contains(r.root.pid) || stamp(p.as_raw_handle())? != r.root.created {
+                    return Err("Process membership changed".into());
+                }
+            }
+            self.handles.insert(id, job);
+        }
+        Ok(Some(r))
+    }
+    pub fn require_stopped(&mut self, s: &Store, id: Uuid) -> Result<()> {
+        if self.status(s, id)?.is_some() {
+            return Err("Stop this profile first".into());
+        }
+        Ok(())
+    }
+    pub fn start(&mut self, s: &Store, id: Uuid, host: &Path) -> Result<Receipt> {
+        self.require_stopped(s, id)?;
+        let p = s.catalog.profile(id)?;
+        let _lock = approved(&p.executable, &p.hash)?;
+        let plan = plan(p, s.prepare(id)?, None)?;
+        let run = Uuid::new_v4();
+        let job = Job::create(run, "app")?;
+        let root = job.start(&plan)?;
+        sleep(Duration::from_millis(800));
+        if job.active()? == 0 {
+            return Err("Application exited immediately".into());
+        }
+        let mut r = Receipt {
+            profile: id,
+            revision: p.revision,
+            run,
+            root,
+            manager: std::process::id(),
+            guardian: Identity { pid: 0, created: 0 },
+        };
+        hold(&mut r, host)?;
+        if let Err(e) = r.write(&s.root) {
+            job.stop()?;
+            return Err(e);
+        }
+        self.handles.insert(id, job);
+        s.record(id, "started");
+        Ok(r)
+    }
+    pub fn stop(&mut self, s: &Store, id: Uuid) -> Result<()> {
+        if let Some(r) = self.status(s, id)? {
+            self.handles
+                .get(&id)
+                .ok_or("Ownership unconfirmed")?
+                .stop()?;
+            self.handles.remove(&id);
+            fs::remove_file(r.path(&s.root)).map_err(err)?;
+            s.record(id, "stopped")
+        }
+        Ok(())
+    }
+    pub fn stop_all(&mut self, s: &Store) -> Result<()> {
+        let mut errors = Vec::new();
+        for p in &s.catalog.profiles {
+            if let Err(e) = self.stop(s, p.id) {
+                errors.push(e)
+            }
+        }
+        if errors.is_empty() {
+            Ok(())
+        } else {
+            Err(errors.join(", "))
+        }
+    }
+    pub fn delete(&mut self, s: &mut Store, id: Uuid, revision: u64, erase: bool) -> Result<()> {
+        if s.catalog.profile(id)?.revision != revision {
+            return Err("Stale deletion request".into());
+        }
+        let stopped = self.stop(s, id).is_ok();
+        if !stopped {
+            ensure(&s.root.join("runtime"))?;
+            atomic(
+                &s.root.join("runtime").join(format!("{id}.removed")),
+                b"retained",
+            )?
+        }
+        let mut c = s.catalog.clone();
+        c.profiles.retain(|p| p.id != id);
+        s.commit(c)?;
+        s.record(id, "removed");
+        if !stopped {
+            return Err("Record removed. Ownership unknown, data retained.".into());
+        }
+        if erase {
+            erase_tree(&s.path(id))
+                .map_err(|e| format!("Record removed. Data cleanup failed: {e}"))?
+        }
+        Ok(())
+    }
+}
+fn erase_tree(path: &Path) -> Result<()> {
+    fn validate(p: &Path) -> Result<()> {
+        guard(p)?;
+        if p.is_dir() {
+            for e in fs::read_dir(p).map_err(err)? {
+                validate(&e.map_err(err)?.path())?
+            }
+        }
+        Ok(())
+    }
+    validate(path)?;
+    if path.exists() {
+        fs::remove_dir_all(path).map_err(err)?
+    }
+    Ok(())
+}
+#[cfg(test)]
+mod tests {
+    use super::*;
+    #[test]
+    fn quoting() {
+        assert_eq!(quote("a b"), "\"a b\"");
+        assert_eq!(quote("x\\"), "\"x\\\\\"");
+        assert_eq!(quote("a\"x"), "\"a\\\"x\"")
+    }
+    #[test]
+    fn no_job_reuse() {
+        let id = Uuid::new_v4();
+        let j = Job::create(id, "app").unwrap();
+        assert!(Job::create(id, "app").is_err());
+        assert_eq!(j.active().unwrap(), 0);
+        drop(j);
+        assert!(Job::open(id, "app").unwrap().is_none())
+    }
+}

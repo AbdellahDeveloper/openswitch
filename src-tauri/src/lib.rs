@@ -51,6 +51,7 @@ mod tests {
     }
 }
 pub mod recipe;
+pub mod runtime;
 pub mod store;
 #[cfg(test)]
 mod store_tests;
