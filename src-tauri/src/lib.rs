@@ -50,3 +50,7 @@ mod tests {
         assert!(store_root().unwrap().is_absolute())
     }
 }
+pub mod recipe;
+pub mod store;
+#[cfg(test)]
+mod store_tests;

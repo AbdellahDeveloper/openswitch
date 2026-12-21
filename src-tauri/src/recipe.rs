@@ -1,0 +1,125 @@
+use crate::{
+    store::{environment, guard, proxy, validate_args, App, Profile, Route},
+    Result,
+};
+use std::{
+    collections::BTreeMap,
+    path::{Path, PathBuf},
+};
+pub struct Plan {
+    pub exe: PathBuf,
+    pub cwd: PathBuf,
+    pub args: Vec<String>,
+    pub env: BTreeMap<String, String>,
+}
+pub fn check_kind(kind: App, path: &Path) -> Result<()> {
+    if kind == App::Antigravity {
+        let parent = path.parent().ok_or("Application path missing")?;
+        if !path
+            .file_name()
+            .is_some_and(|n| n.eq_ignore_ascii_case("Antigravity.exe"))
+            || !parent.join("resources/app.asar").is_file()
+            || !parent.join("resources/bin/language_server.exe").is_file()
+        {
+            return Err("Select the Antigravity desktop installation".into());
+        }
+    }
+    Ok(())
+}
+pub fn plan(p: &Profile, root: PathBuf, managed: Option<u16>) -> Result<Plan> {
+    guard(&root)?;
+    check_kind(p.app, &p.executable)?;
+    validate_args(&p.arguments, p.app)?;
+    let mut env = BTreeMap::new();
+    for k in "SystemRoot WINDIR COMSPEC PATH PATHEXT USERNAME USERDOMAIN USERPROFILE HOMEDRIVE HOMEPATH ProgramFiles ProgramFiles(x86) ProgramW6432 ProgramData PUBLIC OS PROCESSOR_ARCHITECTURE NUMBER_OF_PROCESSORS SESSIONNAME APPDATA LOCALAPPDATA TEMP TMP".split_whitespace(){
+ if let Ok(v)=std::env::var(k){env.insert(k.to_ascii_uppercase(),v);}
+ }
+    env.extend(environment(&p.env()?, p.app)?);
+    let path = |sub: &str| {
+        root.join(sub.replace('/', "\\"))
+            .to_string_lossy()
+            .into_owned()
+    };
+    let home = path("home");
+    let u = path("user-data");
+    for (k, d) in [
+        ("HOME", "home"),
+        ("APPDATA", "roaming"),
+        ("LOCALAPPDATA", "local"),
+        ("TEMP", "temp"),
+        ("TMP", "temp"),
+        ("XDG_CONFIG_HOME", "roaming"),
+        ("XDG_CACHE_HOME", "cache"),
+    ] {
+        env.insert(k.into(), path(d));
+    }
+    if !matches!(p.app, App::Chrome | App::Claude) {
+        if home.as_bytes().get(1) != Some(&b':') {
+            return Err("Private home requires a local drive".into());
+        }
+        env.insert("USERPROFILE".into(), home.clone());
+        env.insert("HOMEDRIVE".into(), home[..2].into());
+        env.insert("HOMEPATH".into(), home[2..].into());
+    }
+    let keys: &[(&str, &str)] = match p.app {
+        App::Chrome => &[],
+        App::Codex => &[
+            ("CODEX_HOME", "home/.codex"),
+            ("CODEX_ELECTRON_USER_DATA_PATH", "user-data"),
+        ],
+        App::Claude => &[("CLAUDE_USER_DATA_DIR", "user-data")],
+        App::ZCode => {
+            env.insert(
+                "ZCODE_DESKTOP_USE_ELECTRON_DEFAULT_USER_DATA".into(),
+                "0".into(),
+            );
+            &[
+                ("ZCODE_DATA_BASE_DIR", "home"),
+                ("ZCODE_DESKTOP_HOME_DIR", "home"),
+                ("ZCODE_HOME", "home/.zcode"),
+                ("ZCODE_DESKTOP_USER_DATA_DIR", "user-data"),
+                ("ZCODE_DESKTOP_SESSION_DATA_DIR", "user-data/session"),
+            ]
+        }
+        App::KimiCode => &[("KIMI_CODE_HOME", "home/.kimi-code")],
+        App::Antigravity => {
+            guard(&root.join("home/.gemini"))?;
+            guard(&root.join("home/.agy-desktop-host"))?;
+            env.insert("SSH_TTY".into(), "/dev/pts/0".into());
+            &[("AGY_DESKTOP_HOST_DIR", "home/.agy-desktop-host")]
+        }
+    };
+    for &(k, d) in keys {
+        env.insert(k.into(), path(d));
+    }
+    let mut args = vec![format!("--user-data-dir={u}"), "--no-first-run".into()];
+    let endpoint = match &p.route {
+        Route::System => None,
+        Route::Proxy { endpoint } => Some(proxy(endpoint)?),
+        Route::Vless { .. } => {
+            let port = managed
+                .filter(|n| *n != 0)
+                .ok_or("A verified local listener is required")?;
+            let scheme = if p.app == App::Claude {
+                "http"
+            } else {
+                "socks5"
+            };
+            Some(format!("{scheme}://127.0.0.1:{port}"))
+        }
+    };
+    if let Some(v) = endpoint {
+        args.push(format!("--proxy-server={v}"));
+        for key in ["HTTP_PROXY", "HTTPS_PROXY", "ALL_PROXY"] {
+            env.insert(key.into(), v.clone());
+        }
+        env.insert("NO_PROXY".into(), "localhost,127.0.0.1,::1".into());
+    }
+    args.extend(p.arguments.clone());
+    Ok(Plan {
+        exe: p.executable.clone(),
+        cwd: root,
+        args,
+        env,
+    })
+}
