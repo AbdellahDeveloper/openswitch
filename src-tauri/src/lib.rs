@@ -50,6 +50,7 @@ mod tests {
         assert!(store_root().unwrap().is_absolute())
     }
 }
+pub mod discovery;
 pub mod recipe;
 pub mod runtime;
 pub mod store;

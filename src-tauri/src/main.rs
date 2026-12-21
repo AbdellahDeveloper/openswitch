@@ -1,4 +1,5 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
+mod desktop;
 use tauri::Manager;
 
 #[tauri::command]
@@ -24,7 +25,18 @@ fn main() {
         return;
     }
     tauri::Builder::default()
-        .invoke_handler(tauri::generate_handler![desktop_info])
+        .manage(desktop::State::default())
+        .setup(|app| {
+            desktop::tray(app)?;
+            Ok(())
+        })
+        .on_window_event(|w, e| {
+            if let tauri::WindowEvent::CloseRequested { api, .. } = e {
+                api.prevent_close();
+                let _ = w.hide();
+            }
+        })
+        .invoke_handler(tauri::generate_handler![desktop_info, desktop::api])
         .run(tauri::generate_context!())
         .expect("OpenSwitch desktop");
 }
