@@ -1,0 +1,15 @@
+name: Windows
+on: [push, pull_request]
+jobs:
+  verify:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: oven-sh/setup-bun@v2
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          components: rustfmt
+      - shell: pwsh
+        run: |
+          ./tools/dev.ps1 setup
+          ./tools/dev.ps1 test
