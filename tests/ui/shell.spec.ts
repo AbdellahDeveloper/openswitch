@@ -1,4 +1,25 @@
-import {expect,test} from '@playwright/test'
+import {expect,test,type Page} from '@playwright/test'
+async function desktop(page:Page){
+ await page.addInitScript(()=>{
+ let profiles:any[]=[]
+ Object.assign(window,{isTauri:true,__TAURI_INTERNALS__:{
+ transformCallback:()=>1,invoke:async(cmd:string,data:any)=>{
+ if(cmd==='desktop_info')return {version:'0.1.0',cpu:'x86_64',storage:'<b>test</b>'}
+ if(cmd!=='api')return 1
+ const {action,input}=data
+ if(action==='list')return {profiles,revision:1}
+ if(action==='discover')return [{app:'Chrome',path:'D:\\Foo\\Chrome.exe'}]
+ if(action==='inspect')return 'C'.repeat(64)
+ if(action==='environment')return ''
+ if(action==='save'){const id=input.id??'abc';profiles=[{...input,id,revision:1,path:'D:\\test',created:1,status:'Stopped'}];return id}
+ if(action==='launch'||action==='stop')profiles[0].status=action==='launch'?'Running':'Stopped'
+ if(action==='delete'){if(input.erase)throw new Error('unexpected data wipe');profiles=[]}
+ if(action==='history')return [{id:'abc',action:'created',at:123456}]
+ }
+ }})
+ })
+ await page.goto('/')
+}
 test('declines access without desktop IPC',async({page})=>{
  await page.goto('/')
  await expect(page.getByRole('alert')).toContainText('Windows app')
@@ -6,9 +27,45 @@ test('declines access without desktop IPC',async({page})=>{
  await expect(page.getByRole('alert')).toBeVisible()
 })
 test('renders desktop metadata without injecting markup',async({page})=>{
- await page.addInitScript(()=>Object.assign(window,{isTauri:true,__TAURI_INTERNALS__:{invoke:async()=>({version:'0.1.0',cpu:'x86_64',storage:'<b>test</b>'})}}))
- await page.goto('/')
+ await desktop(page)
+ await page.getByRole('button',{name:'Settings',exact:true}).click()
  await expect(page.getByText('<b>test</b>')).toBeVisible()
  await expect(page.locator('b')).toHaveCount(0)
- await page.screenshot({path:'.local/shell.png'})
+})
+test('create, filter, launch, stop and remove while retaining files',async({page})=>{
+ await desktop(page)
+ const button=(name:string)=>page.getByRole('button',{name,exact:true})
+ await expect(page.getByText('Create your first profile')).toBeVisible()
+ await page.screenshot({path:'.local/empty.png'})
+ await button('New profile').click()
+ await button('Continue').click()
+ await page.getByLabel('Profile name').fill('Studio')
+ await page.getByLabel('Environment variables').fill('TOKEN=sentinel')
+ await button('Continue').click()
+ await button('Continue').click()
+ await expect(page.getByRole('dialog')).not.toContainText('sentinel')
+ await button('Create profile').click()
+ await expect(button('Start')).toBeEnabled()
+ await page.screenshot({path:'.local/profiles.png'})
+ await page.getByLabel('Search profiles').fill('no match')
+ await button('Clear filters').click()
+ await button('Start').click()
+ await expect(button('Stop')).toBeVisible()
+ await expect(button('Edit')).toBeDisabled()
+ await button('Stop').click()
+ await page.getByRole('dialog').getByRole('button',{name:'Stop'}).click()
+ await expect(button('Start')).toBeVisible()
+ await button('Actions for Studio').first().click()
+ await page.getByRole('menuitem',{name:'Delete profile'}).click()
+ await expect(page.getByRole('checkbox')).not.toBeChecked()
+ await page.getByRole('dialog').getByRole('button',{name:'Delete'}).click()
+ await expect(page.getByText('Create your first profile')).toBeVisible()
+})
+test('six adapters and narrow screens',async({page})=>{
+ await page.setViewportSize({width:890,height:620})
+ await desktop(page)
+ await page.getByRole('button',{name:'Applications',exact:true}).click()
+ await expect(page.getByRole('button',{name:'Add profile'})).toHaveCount(6)
+ await expect(page.getByText('Google Chrome')).toBeVisible()
+ expect(await page.evaluate(()=>document.body.scrollWidth)).toBe(890)
 })
