@@ -25,6 +25,18 @@ The helper sets temporary paths, the Bun install cache, Cargo home, the Cargo ta
 - A synthetic process tree writes three process IDs under a generated fixture directory and exits on a marker. The native smoke test launches only this project's executable with an isolated WebView2 directory and checks a real IPC round trip.
 - CI uses a Windows runner. Development data and test output are excluded from Git.
 
+## Live application checks
+
+Run `tools/test-apps.ps1` after setup. Supply an absolute executable path or the word `discover` per application. Only the requested applications are opened. Each application can contact its own services during startup. Run the tests on a disposable account if you need a clean Windows environment.
+
+```powershell
+.\tools\test-apps.ps1 -Chrome discover -Codex discover -Claude discover -ZCode discover -KimiCode discover -Antigravity discover
+```
+
+The suite starts two profiles per application in separate Windows jobs and checks for user data in both folders. It stops the first profile, verifies the second process survived, stops it and requests deletion of both test profiles. The Chrome test also exercises same-origin local storage and reloads in two headless browsers. The tests use no account credentials and do not cover authenticated provider workflows. The Antigravity adapter targets the desktop application with the bundled language server.
+
+Ordinary tests use locally compiled process trees for all six launch recipes. Live tests are explicitly marked as ignored in that suite.
+
 ## Git workflow
 
 Start a branch from main for each feature. Keep implementation and tests together. Run the full verification suite before merging with `git merge --no-ff`. No upstream repository is required.
