@@ -2,6 +2,14 @@
 
 A native Windows desktop application written in Rust and TypeScript. Tauri hosts a local React frontend with shadcn/ui components and Geist. All fonts and UI assets are bundled.
 
+## Manual testing on Windows
+
+After a local build, double-click **OpenSwitch.cmd** in the repository root. It starts the existing debug build without a development server. The launcher keeps profiles, temporary files and the embedded browser data under `.local` on this drive. Opening the executable directly uses the Windows default locations instead.
+
+1. Open **Applications** to check detected installations. Choose **New profile** under **Profiles**, select an installed app and review the executable.
+2. Create two profiles with different names. Start both, stop the first and check that the second stays open.
+3. Close the window and reopen it from the system tray. Use **Quit OpenSwitch** to stop all managed profiles and exit. Save any open work first.
+
 ## Local development
 
 Install Bun, stable Rust, the Windows linker for the selected toolchain and WebView2. The Windows GNU path uses MSYS2 UCRT64 and Windows GNU Rust. The default toolchain can also be MSVC on a build machine with Visual C++ tools and the Windows SDK.
