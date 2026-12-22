@@ -5,7 +5,7 @@ import {Button} from '@/components/ui/button'
 import {Card,CardHeader,CardContent,CardTitle,CardDescription} from '@/components/ui/card'
 import {Checkbox} from '@/components/ui/checkbox'
 import {Dialog,DialogHeader,DialogContent,DialogTitle,DialogDescription,DialogFooter} from '@/components/ui/dialog'
-import {Field,FieldLabel} from '@/components/ui/field'
+import {Field,FieldLabel,FieldGroup} from '@/components/ui/field'
 import {Select,SelectContent,SelectGroup,SelectItem,SelectTrigger,SelectValue} from '@/components/ui/select'
 import {toast} from 'sonner'
 import {call,reason,running,type Profile} from './api'
@@ -83,18 +83,24 @@ export function useUsage(profiles:Profile[]){
  return {states,read,disable,mode,period,display,names,dnd,mute,sound,audio,notice:banner&&<Alert><AlertTitle>{banner}</AlertTitle><AlertDescription><Button size="sm" variant="link" onClick={dismiss}>Dismiss</Button></AlertDescription></Alert>}
 }
 type Monitor=ReturnType<typeof useUsage>
+function helpToast(message:string){
+ const show=()=>toast.info(message,{id:'alert-help',duration:4500})
+ const hide=()=>toast.dismiss('alert-help')
+ return {onMouseEnter:show,onMouseLeave:hide,onFocus:show,onBlur:hide}
+}
 export function UsageSettings({m}:{m:Monitor}){
- return <Card><CardHeader><CardTitle>Usage and alerts</CardTitle><CardDescription>Tray readings show remaining allowance for monitored runs. Muting alerts keeps the baseline current.</CardDescription></CardHeader>
- <CardContent className="flex flex-col gap-4">
- <Field><FieldLabel>Tray periods</FieldLabel><Select value={m.mode} onValueChange={v=>m.period(v as Mode)}><SelectTrigger aria-label="Tray periods"><SelectValue/></SelectTrigger><SelectContent><SelectGroup>
+ return <Card><CardHeader><CardTitle>Usage and alerts</CardTitle><CardDescription>Choose what appears in the tray for monitored profiles.</CardDescription></CardHeader>
+ <CardContent><FieldGroup className="gap-5"><div className="grid grid-cols-2 gap-4">
+ <Field><FieldLabel>Tray periods</FieldLabel><Select value={m.mode} onValueChange={v=>m.period(v as Mode)}><SelectTrigger className="w-full" aria-label="Tray periods"><SelectValue/></SelectTrigger><SelectContent><SelectGroup>
  <SelectItem value="both">Both periods</SelectItem><SelectItem value="five">Five hours</SelectItem><SelectItem value="week">Week</SelectItem>
  </SelectGroup></SelectContent></Select></Field>
- <Field><FieldLabel>Profile names</FieldLabel><Select value={m.display} onValueChange={v=>m.names(v as Display)}><SelectTrigger aria-label="Profile names"><SelectValue/></SelectTrigger><SelectContent><SelectGroup>
+ <Field><FieldLabel>Profile names</FieldLabel><Select value={m.display} onValueChange={v=>m.names(v as Display)}><SelectTrigger className="w-full" aria-label="Profile names"><SelectValue/></SelectTrigger><SelectContent><SelectGroup>
  <SelectItem value="full">Full label</SelectItem><SelectItem value="two">Two characters</SelectItem><SelectItem value="one">One character</SelectItem><SelectItem value="hidden">Hide names</SelectItem>
  </SelectGroup></SelectContent></Select></Field>
- <Field orientation="horizontal"><Checkbox id="quiet" checked={m.dnd} onCheckedChange={v=>m.mute(v===true)}/><FieldLabel htmlFor="quiet">Do not disturb</FieldLabel></Field>
- <Field orientation="horizontal"><Checkbox id="chime" checked={m.sound} onCheckedChange={v=>m.audio(v===true)}/><FieldLabel htmlFor="chime">Play a sound on allowance reset</FieldLabel></Field>
- </CardContent></Card>
+ </div>
+ <Field orientation="horizontal" {...helpToast('Mute reset alerts during a meeting. Usage still updates.')}><Checkbox id="quiet" checked={m.dnd} onCheckedChange={v=>m.mute(v===true)}/><FieldLabel htmlFor="quiet">Do not disturb</FieldLabel></Field>
+ <Field orientation="horizontal" {...helpToast('Hear a chime when your 5-hour allowance resets.')}><Checkbox id="chime" checked={m.sound} onCheckedChange={v=>m.audio(v===true)}/><FieldLabel htmlFor="chime">Play a sound on allowance reset</FieldLabel></Field>
+ </FieldGroup></CardContent></Card>
 }
 export function Usage({p,m}:{p:Profile,m:Monitor}){
  const [choice,choose]=useState<Approval>(),[busy,work]=useState(false)

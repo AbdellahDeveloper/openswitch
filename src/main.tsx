@@ -1,3 +1,6 @@
+import {ThemeProvider,useTheme} from 'next-themes'
+import {Switch} from '@/components/ui/switch'
+import {Field,FieldLabel} from '@/components/ui/field'
 import {createRoot} from 'react-dom/client'
 import {useEffect,useRef,useState} from 'react'
 import {invoke,isTauri} from '@tauri-apps/api/core'
@@ -16,7 +19,7 @@ import {Alert,AlertTitle,AlertDescription} from '@/components/ui/alert'
 import {Empty,EmptyHeader,EmptyTitle,EmptyDescription,EmptyContent} from '@/components/ui/empty'
 import {Select,SelectTrigger,SelectValue,SelectContent,SelectGroup,SelectItem} from '@/components/ui/select'
 import {Separator} from '@/components/ui/separator'
-import {Activity as Pulse,AppWindow,ArrowUpRight,Boxes,ChevronRight,ChevronsUpDown,Copy,FileCog,Folder,Globe,History,Layers,LayoutDashboard,ListFilter,Monitor,MoreHorizontal,PanelLeft,Pencil,Play,Plus,Power,RotateCw,Search,Settings,ShieldCheck,Square,Trash2,UserRound} from 'lucide-react'
+import {Activity as Pulse,AppWindow,ArrowUpRight,Boxes,ChevronRight,ChevronsUpDown,Copy,FileCog,Folder,Globe,History,Layers,LayoutDashboard,ListFilter,Moon,MoreHorizontal,PanelLeft,Pencil,Play,Plus,RotateCw,Search,Settings,ShieldCheck,Square,Trash2,UserRound} from 'lucide-react'
 import {DropdownMenu,DropdownMenuTrigger,DropdownMenuGroup,DropdownMenuContent,DropdownMenuItem,DropdownMenuSeparator} from '@/components/ui/dropdown-menu'
 import {apps,appName,call,filterProfiles,reason,running,shrinkHash,type SystemInfo,type Profile,type Snapshot,type Installation,type Activity} from './api'
 import {RouteStatus,ConnectionsCard,useHealth} from './routes'
@@ -29,6 +32,15 @@ import './styles.css'
 const routes={Overview:LayoutDashboard,Profiles:Layers,Applications:Boxes,Compatibility:ShieldCheck,Activity:History,Settings:Settings}
 type Page=keyof typeof routes
 type Confirmation={kind:'Delete'|'Stop'|'Quit',p?:Profile}
+function Appearance(){
+ const {theme,setTheme}=useTheme()
+ return <Card><CardContent>
+  <Field orientation="horizontal">
+   <FieldLabel htmlFor="dark-mode" className="flex-1"><Moon/>Dark mode</FieldLabel>
+   <Switch id="dark-mode" checked={theme==='dark'} onCheckedChange={on=>setTheme(on?'dark':'light')}/>
+  </Field>
+ </CardContent></Card>
+}
 function About({info}:{info:SystemInfo}){
  return <Card><CardHeader><CardTitle>About OpenSwitch</CardTitle><CardDescription>Profile manager for Windows</CardDescription></CardHeader>
  <CardContent><dl className="grid grid-cols-[auto_1fr] gap-4 text-sm"><dt className="text-muted-foreground">Architecture</dt><dd>{info.cpu}</dd><dt className="text-muted-foreground">Local storage</dt><dd className="break-all">{info.storage}</dd></dl></CardContent>
@@ -117,9 +129,9 @@ function Desktop({info}:{info:SystemInfo}){
  <div className="mt-auto"><Separator/><DropdownMenu><DropdownMenuTrigger asChild><Button variant="ghost" className="h-14 w-full justify-start px-1.5" aria-label="Workspace menu"><span className="flex size-8 shrink-0 items-center justify-center rounded-full border bg-background"><UserRound/></span>{!collapsed&&<><span className="flex flex-col items-start text-xs">Local workspace<span className="font-normal text-muted-foreground">{active.length} running</span></span><ChevronsUpDown className="ml-auto"/></>}</Button></DropdownMenuTrigger><DropdownMenuContent><DropdownMenuGroup><DropdownMenuItem onSelect={()=>perform('hide')}>Hide to tray</DropdownMenuItem><DropdownMenuItem onSelect={()=>ask({kind:'Quit'})}>Quit OpenSwitch</DropdownMenuItem></DropdownMenuGroup></DropdownMenuContent></DropdownMenu></div>
  </aside>
  <main className="flex min-w-0 flex-1 flex-col">
- <header className="flex h-14 shrink-0 items-center gap-3 border-b px-5 text-sm"><Button size="icon-sm" aria-label="Toggle sidebar" variant="ghost" onClick={()=>collapse(!collapsed)}><PanelLeft/></Button><Separator orientation="vertical" className="max-h-4"/><span className="text-muted-foreground">Workspace</span><ChevronRight className="size-3.5 text-muted-foreground"/>{page}<div className="ml-auto flex items-center gap-3 text-xs text-muted-foreground"><Monitor className="size-3.5"/>This PC</div></header>
+ <header className="flex h-14 shrink-0 items-center gap-3 border-b px-5 text-sm"><Button size="icon-sm" aria-label="Toggle sidebar" variant="ghost" onClick={()=>collapse(!collapsed)}><PanelLeft/></Button><Separator orientation="vertical" className="max-h-4"/><button type="button" className="text-muted-foreground hover:text-foreground hover:underline underline-offset-4" onClick={()=>{navigate('Overview');search('')}}>Workspace</button><ChevronRight className="size-3.5 text-muted-foreground"/>{page}</header>
  <div className="min-h-0 flex-1 overflow-y-auto"><div className="mx-auto flex max-w-[1400px] flex-col gap-6 p-7 xl:p-9">
- <div className="flex items-center justify-between gap-3"><div><h1 className="text-2xl font-semibold tracking-tight">{page}</h1><p className="mt-1 text-sm text-muted-foreground">{{Profiles:'Manage independent spaces for your desktop apps.',Overview:'A snapshot of this workspace.',Applications:'Detected installations and saved executables.',Compatibility:'Check approved files before launching.',Activity:'Recent events on this PC.',Settings:'Desktop preferences and local storage.'}[page]}</p></div>
+ <div className="flex items-center justify-between gap-3"><div><h1 className="text-2xl font-semibold tracking-tight">{page}</h1><p className="mt-1 text-sm text-muted-foreground">{{Profiles:'Manage independent spaces for your desktop apps.',Overview:'A snapshot of this workspace.',Applications:'Detected installations and saved executables.',Compatibility:'Check approved files before launching.',Activity:'Recent events on this PC.',Settings:'Appearance, notifications and network preferences.'}[page]}</p></div>
  <div className="flex gap-2">{['Profiles','Applications'].includes(page)&&<Tooltip><TooltipTrigger asChild><Button size="icon-sm" aria-label="Refresh" variant="outline" onClick={()=>{approve({});rescan(v=>v+1);refresh();navigate(page)}}><RotateCw/></Button></TooltipTrigger><TooltipContent>Refresh applications and profiles</TooltipContent></Tooltip>}{['Profiles','Applications','Overview'].includes(page)&&newButton}</div></div>
  {error&&<Alert><AlertTitle>Action unavailable</AlertTitle><AlertDescription>{error}<Button size="sm" variant="link" onClick={refresh}>Retry</Button></AlertDescription></Alert>}
  {monitor.notice}
@@ -154,7 +166,7 @@ function Desktop({info}:{info:SystemInfo}){
  })}</div>}
  {page==='Compatibility'&&<div className="flex flex-col divide-y rounded-xl border">{!profiles.length&&<Empty>No saved executables</Empty>}{profiles.map(x=><div className="flex items-center gap-3 p-4" key={x.id}><div className="min-w-0 flex-1">{metadata(x.name+' · '+appName[x.app],x.executable)}</div><Badge variant="outline">{status(x)}</Badge><Button size="sm" variant="outline" disabled={x.status!=='Stopped'} onClick={()=>editor({existing:x})}>Review</Button></div>)}</div>}
  {page==='Activity'&&<><Input placeholder="Filter by name or event…" value={query} onChange={e=>search(e.target.value)}/><div className="divide-y rounded-xl border">{!history.length&&<Empty>No activity yet</Empty>}{history.map((v,i)=>{const label=(profiles.find(x=>x.id===v.id)?.name??v.id.slice(0,8))+' · '+v.action;return label.toLowerCase().includes(query.toLowerCase())?<div className="flex justify-between gap-4 px-5 py-3 text-sm" key={i}>{label}<span className="text-muted-foreground">{new Date(v.at*1000).toLocaleString()}</span></div>:null})}</div></>}
- {page==='Settings'&&<><Card><CardHeader><CardTitle>System tray</CardTitle><CardDescription>Closing the window keeps your profiles running. Quitting stops managed apps and their child processes.</CardDescription></CardHeader><CardFooter className="gap-3"><Button variant="outline" onClick={()=>perform('hide')}>Hide to tray</Button><Button variant="outline" onClick={()=>ask({kind:'Quit'})}><Power data-icon="inline-start"/>Quit OpenSwitch</Button></CardFooter></Card><UsageSettings m={monitor}/><ConnectionsCard/><About info={info}/></>}
+ {page==='Settings'&&<div className="flex w-full max-w-3xl flex-col gap-4"><Appearance/><UsageSettings m={monitor}/><ConnectionsCard/><About info={info}/></div>}
  </div></div></main>
  {editing&&<Editor {...editing} installed={installed} close={()=>editor(undefined)} saved={id=>{editor(undefined);selectProfile(id);approve({});rescan(v=>v+1);load();toast.success('Profile saved')}}/>}
  {confirm&&<Dialog open onOpenChange={()=>ask(undefined)}><DialogContent><DialogHeader><DialogTitle>{confirm.kind} {confirm.p?.name??'OpenSwitch'}?</DialogTitle><DialogDescription>{confirm.kind==='Quit'?'All managed profiles will be stopped.':confirm.kind==='Delete'?'The profile will be removed. Its data folder is kept by default.':'This will stop the profile and its child processes.'} Save any unsaved work first.</DialogDescription></DialogHeader>
@@ -169,4 +181,4 @@ function App(){
  if(info)return <Desktop info={info}/>
  return <main className="grid min-h-screen place-items-center bg-muted/40 p-6">{error?<Card><CardHeader><CardTitle>OpenSwitch</CardTitle><CardDescription role="alert">{error}</CardDescription></CardHeader><CardFooter><Button variant="outline" onClick={()=>location.reload()}><RotateCw data-icon="inline-start"/>Retry</Button></CardFooter></Card>:<Spinner/>}</main>
 }
-createRoot(document.getElementById('root')!).render(<TooltipProvider><App/><Toaster theme="light"/></TooltipProvider>)
+createRoot(document.getElementById('root')!).render(<ThemeProvider attribute="class" defaultTheme="dark" enableSystem={false} storageKey="openswitch.theme"><TooltipProvider><App/><Toaster/></TooltipProvider></ThemeProvider>)
