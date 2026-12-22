@@ -2,11 +2,15 @@ import {expect,test,type Page} from '@playwright/test'
 async function desktop(page:Page,locked=false){
  await page.addInitScript(locked=>{
  let profiles:any[]=[],readings=0,custom:string|undefined
- Object.assign(window,{isTauri:true,__TAURI_INTERNALS__:{
+ Object.assign(window,{isTauri:true,__TAURI_INTERNALS__:{metadata:{currentWindow:{label:'main'}},
  transformCallback:()=>1,invoke:async(cmd:string,data:any)=>{
  if(cmd==='desktop_info')return {version:'0.1.0',cpu:'x86_64',storage:'<b>test</b>'}
+ if(cmd==='plugin:window|toggle_maximize')(window as any).maximized=!(window as any).maximized
+ if(cmd==='plugin:window|is_maximized')return !!(window as any).maximized
+ if(cmd==='plugin:window|minimize')(window as any).minimized=true
  if(cmd!=='api')return 1
  const {action,input}=data
+ if(action==='hide')(window as any).hiddenToTray=true
  if(action==='open_repository'){(window as any).repository=input;return}
  if(action==='connections')return {items:[],custom}
  if(action==='pick')return 'D:\\Network\\xray.exe'
@@ -215,7 +219,7 @@ test('long Windows paths wrap in expanded details at compact and desktop widths'
      name:index?'Private':'Work',app,id:String(index),status:'Stopped',hash:'F'.repeat(64),
      executable:paths[index],route:{kind:'System'},path:'D:\\Profiles\\'+'b'.repeat(160),color:'#171717'
    }))
-   Object.assign(window,{isTauri:true,__TAURI_INTERNALS__:{transformCallback:()=>1,
+   Object.assign(window,{isTauri:true,__TAURI_INTERNALS__:{metadata:{currentWindow:{label:'main'}},transformCallback:()=>1,
     invoke:async(cmd:string,data:any)=>{
      if(cmd==='desktop_info')return {version:'0.1.0',cpu:'x86_64',storage:'D:\\Profiles'}
      if(cmd!=='api')return 1
@@ -251,4 +255,56 @@ test('a busy store does not look empty and the warning clears on recovery',async
  await expect(page.getByText('Create your first profile')).toBeVisible({timeout:8000})
  await expect(page.getByText('Cannot open profiles')).toHaveCount(0)
  await expect(page.getByRole('button',{name:'New profile'})).toBeEnabled()
+})
+
+test('window controls, keyboard outlines and flat surfaces in both themes',async({page})=>{
+ await desktop(page)
+ const button=(name:string)=>page.getByRole('button',{name,exact:true})
+ const flat=async()=>{
+   const shadows=await page.evaluate(()=>{
+     const hits:string[]=[]
+     for(const el of document.querySelectorAll('*')){
+       for(const part of [null,'::before','::after']){
+         const style=getComputedStyle(el,part)
+         if(style.boxShadow!=='none'||style.textShadow!=='none'||style.filter.includes('drop-shadow('))
+           hits.push(el.outerHTML.slice(0,140))
+       }
+     }
+     return hits.slice(0,5)
+   })
+   expect(shadows).toEqual([])
+ }
+ await expect(page.locator('header')).toHaveAttribute('data-tauri-drag-region','deep')
+ await page.keyboard.press('Tab')
+ await expect(page.locator(':focus')).toHaveCSS('outline-style','solid')
+ await flat()
+ await button('Minimize window').click()
+ await expect.poll(()=>page.evaluate(()=>(window as any).minimized)).toBe(true)
+ await button('Maximize window').click()
+ await button('Restore window').click()
+ await button('Close to tray').click()
+ await expect.poll(()=>page.evaluate(()=>(window as any).hiddenToTray)).toBe(true)
+ await button('New profile').click()
+ await page.getByLabel('Application',{exact:true}).click()
+ await expect(page.getByRole('listbox')).toBeVisible()
+ await flat()
+ await page.keyboard.press('Escape')
+ await expect(page.getByRole('listbox')).toHaveCount(0)
+ await page.getByRole('dialog').getByRole('button',{name:'Close',exact:true}).click()
+ await expect(page.getByRole('dialog')).toHaveCount(0)
+ await button('Settings').click()
+ for(const mode of ['dark','light']){
+   await expect(page.locator('html')).toHaveClass(new RegExp(mode))
+   await page.getByText('Do not disturb',{exact:true}).hover()
+   await expect(page.locator('[data-sonner-toast]').first()).toBeVisible()
+   await flat()
+   await button('About us').click()
+   await expect(page.getByRole('dialog')).toBeVisible()
+   await flat()
+   await page.keyboard.press('Escape')
+   if(mode==='dark')await page.getByRole('switch',{name:'Dark mode'}).click()
+ }
+ await button('Workspace menu').click()
+ await expect(page.getByRole('menu')).toBeVisible()
+ await flat()
 })
