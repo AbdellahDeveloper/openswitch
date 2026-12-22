@@ -2,26 +2,72 @@
 @import "tw-animate-css";
 @import "@fontsource-variable/geist";
 
+@custom-variant dark (&:is(.dark, .dark *));
+
+:root {
+  color-scheme: light;
+  --radius: .625rem;
+  --background: #fff;
+  --foreground: #0a0a0a;
+  --card: #fff;
+  --card-foreground: #0a0a0a;
+  --popover: #fff;
+  --popover-foreground: #0a0a0a;
+  --primary: #101010;
+  --primary-foreground: #fff;
+  --secondary: #f4f4f4;
+  --secondary-foreground: #171717;
+  --muted: #f5f5f5;
+  --muted-foreground: #656565;
+  --accent: #f3f3f3;
+  --accent-foreground: #111;
+  --destructive: #252525;
+  --border: #e5e5e5;
+  --input: #dedede;
+  --ring: #999;
+}
+.dark {
+  color-scheme: dark;
+  --background: #0b0b0c;
+  --foreground: #fafafa;
+  --card: #141415;
+  --card-foreground: #fafafa;
+  --popover: #19191b;
+  --popover-foreground: #fafafa;
+  --primary: #fafafa;
+  --primary-foreground: #111;
+  --secondary: #2a2a2c;
+  --secondary-foreground: #fafafa;
+  --muted: #202022;
+  --muted-foreground: #ababaf;
+  --accent: #2a2a2c;
+  --accent-foreground: #fafafa;
+  --destructive: #ddd;
+  --border: #303033;
+  --input: #39393d;
+  --ring: #a1a1aa;
+}
+
 @theme inline {
  --font-sans: "Geist Variable", "Segoe UI", sans-serif;
- --color-background: #fff;
- --color-foreground: #0a0a0a;
- --color-card: #fff;
- --color-card-foreground: #0a0a0a;
- --color-popover: #fff;
- --color-popover-foreground: #0a0a0a;
- --color-primary: #101010;
- --color-primary-foreground: #fff;
- --color-secondary: #f4f4f4;
- --color-secondary-foreground: #171717;
- --color-muted: #f5f5f5;
- --color-muted-foreground: #656565;
- --color-accent: #f3f3f3;
- --color-accent-foreground: #111;
- --color-destructive: #252525;
- --color-border: #e5e5e5;
- --color-input: #dedede;
- --color-ring: #999;
+ --color-background: var(--background);
+ --color-foreground: var(--foreground);
+ --color-card: var(--card);
+ --color-card-foreground: var(--card-foreground);
+ --color-popover: var(--popover);
+ --color-popover-foreground: var(--popover-foreground);
+ --color-primary: var(--primary);
+ --color-primary-foreground: var(--primary-foreground);
+ --color-secondary: var(--secondary);
+ --color-secondary-foreground: var(--secondary-foreground);
+ --color-muted: var(--muted);
+ --color-muted-foreground: var(--muted-foreground);
+ --color-accent: var(--accent);
+ --color-accent-foreground: var(--accent-foreground);
+ --color-destructive: var(--destructive);
+ --color-border: var(--border);
+ --color-input: var(--input);
+ --color-ring: var(--ring);
  --radius-sm: .375rem;
  --radius-md: .5rem;
  --radius-lg: .625rem;
@@ -32,4 +78,3 @@
  body { @apply bg-background text-foreground font-sans antialiased; }
  button:not(:disabled),[role="button"]:not(:disabled){cursor:pointer}
 }
-
