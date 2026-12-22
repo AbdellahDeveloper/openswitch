@@ -16,9 +16,46 @@ use uuid::Uuid;
 pub struct Desktop {
     store: Option<Store>,
     runs: Runtime,
+    bridges: std::collections::HashMap<Uuid, Option<String>>,
 }
 pub type State = Arc<Mutex<Desktop>>;
 impl Desktop {
+    fn listen(&mut self, state: &State, id: Uuid, run: Uuid) {
+        if self.bridges.contains_key(&run) {
+            return;
+        }
+        self.bridges.insert(run, None);
+        let state = Arc::downgrade(state);
+        std::thread::spawn(move || {
+            let result = openswitch::browser::serve(run, |url| {
+                let manager = state.upgrade().ok_or("Manager closed")?;
+                let mut d = manager.lock().map_err(|_| "Unavailable")?;
+                let Desktop {
+                    store,
+                    runs,
+                    bridges,
+                } = &mut *d;
+                let result = openswitch::browser::deliver(
+                    runs,
+                    store.as_ref().ok_or("No store")?,
+                    id,
+                    run,
+                    &url,
+                );
+                bridges.insert(run, result.clone().err());
+                result
+            });
+            if let Some(m) = state.upgrade() {
+                if let Ok(mut d) = m.lock() {
+                    if let Err(reason) = result {
+                        d.bridges.insert(run, Some(reason));
+                    } else {
+                        d.bridges.remove(&run);
+                    }
+                }
+            }
+        });
+    }
     pub fn handle(&mut self, action: &str, input: Value) -> Result<Value> {
         let root = openswitch::store_root()?;
         if self.store.is_none() {
@@ -52,6 +89,11 @@ impl Desktop {
                     row.as_object_mut().unwrap().remove("encryptedEnv");
                     row["status"] = json!(status);
                     row["run"] = json!(generation);
+                    let pairing = openswitch::browser::pair(&s.catalog.profiles, p);
+                    row["browser"] = json!(pairing.as_ref().ok());
+                    row["linkError"] = json!(generation
+                        .and_then(|run| self.bridges.get(&run).cloned().flatten())
+                        .or_else(|| pairing.err()));
                     row["path"] = json!(s.path(p.id));
                     row["missing"] = json!(!p.executable.is_file());
                     items.push(row)
@@ -129,6 +171,18 @@ impl Desktop {
                 Ok(json!(s.save(draft)?))
             }
             "environment" => Ok(json!(s.catalog.profile(id()?)?.env()?)),
+            "open_link" => {
+                let run = serde_json::from_value(input["run"].clone()).map_err(err)?;
+                openswitch::browser::deliver(
+                    rt,
+                    s,
+                    id()?,
+                    run,
+                    input["url"].as_str().ok_or("Missing address")?,
+                )?;
+                self.bridges.entry(run).and_modify(|x| *x = None);
+                Ok(Value::Null)
+            }
             "launch" => {
                 let id = id()?;
 
@@ -219,7 +273,7 @@ pub async fn api(
  let id:Uuid=serde_json::from_value(input["id"].clone()).map_err(err)?;
  let r={
  let mut d=state.try_lock().map_err(|_|"Busy")?;
- let Desktop{store,runs}=&mut *d;
+ let Desktop{store,runs,..}=&mut *d;
  runs.status(store.as_ref().ok_or("Unavailable")?,id)?.ok_or("Stopped")?
  };
  let(pid,port)=r.sidecar.ok_or("Not a managed route")?;
@@ -238,10 +292,22 @@ pub async fn api(
                 let (_, hash) = inspect(path)?;
                 Ok(json!(hash))
             }
-            _ => state
-                .lock()
-                .map_err(|_| "Manager state unavailable")?
-                .handle(&action, input),
+            _ => {
+                let mut d=state.lock().map_err(|_|"Manager state unavailable")?;
+                let result=d.handle(&action,input)?;
+                if action=="list"||action=="launch" {
+                    let snapshot=if action=="launch"{d.handle("list",Value::Null)?}else{result.clone()};
+                    let mut active=std::collections::HashSet::new();
+                    for p in snapshot["profiles"].as_array().into_iter().flatten(){
+                        if p["app"]=="Chrome"{continue}
+                        if let (Ok(id),Ok(run))=(serde_json::from_value::<Uuid>(p["id"].clone()),serde_json::from_value::<Uuid>(p["run"].clone())){
+                            active.insert(run);d.listen(&state,id,run);
+                        }
+                    }
+                    d.bridges.retain(|key,_|active.contains(key));
+                }
+                Ok(result)
+            },
         }
     })
     .await
