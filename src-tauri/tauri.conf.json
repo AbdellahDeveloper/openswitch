@@ -23,7 +23,7 @@
     }
   },
   "bundle": {
-    "active": true,
+    "active": true, "resources":["tools/xray.exe","tools/LICENSE","tools/SOURCE.txt"],
     "targets": [
       "nsis"
     ],

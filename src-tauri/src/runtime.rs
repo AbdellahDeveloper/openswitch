@@ -96,7 +96,7 @@ impl Identity {
 }
 pub struct Job(OwnedHandle);
 impl Job {
-    fn handle(&self) -> HANDLE {
+    pub(crate) fn handle(&self) -> HANDLE {
         self.0.as_raw_handle()
     }
     fn name(run: Uuid, role: &str) -> Vec<u16> {
@@ -250,6 +250,7 @@ pub struct Receipt {
     pub root: Identity,
     pub guardian: Identity,
     pub manager: u32,
+    pub sidecar: Option<(u32, u16)>,
 }
 impl Receipt {
     fn path(&self, base: &Path) -> PathBuf {
@@ -298,6 +299,15 @@ pub fn guardian() -> Result<()> {
     if job.active()? == 0 {
         return Err("Application closed".into());
     }
+    let _sidecar = if let Some((pid, port)) = r.sidecar {
+        let side = Job::open(r.run, "xray")?.ok_or("Xray closed")?;
+        if !side.contains(pid) || !crate::network::owns(pid, port)? {
+            return Err("Listener lost".into());
+        }
+        Some(side)
+    } else {
+        None
+    };
     println!("READY {}", r.run);
     std::io::stdout().flush().map_err(err)?;
     while job.active()? != 0 {
@@ -388,8 +398,23 @@ impl Runtime {
         self.require_stopped(s, id)?;
         let p = s.catalog.profile(id)?;
         let _lock = approved(&p.executable, &p.hash)?;
-        let plan = plan(p, s.prepare(id)?, None)?;
         let run = Uuid::new_v4();
+        let dir = s.prepare(id)?;
+        let side = if let Route::Vless { connection } = p.route {
+            let x = crate::network::Sidecar::start(s, connection, run)?;
+            crate::network::probe(Some(&x.endpoint()))?;
+            if !crate::network::owns(x.pid, x.port)? {
+                return Err("Listener lost".into());
+            }
+            Some(x)
+        } else {
+            None
+        };
+        let plan = plan(p, dir, side.as_ref().map(|x| x.port))?;
+        if matches!(p.route, Route::Proxy { .. }) || p.app == App::Claude && side.is_some() {
+            crate::network::probe(plan.env.get("ALL_PROXY").map(String::as_str))?;
+        }
+        let _final = approved(&p.executable, &p.hash)?;
         let job = Job::create(run, "app")?;
         let root = job.start(&plan)?;
         sleep(Duration::from_millis(800));
@@ -398,6 +423,7 @@ impl Runtime {
         }
         let mut r = Receipt {
             profile: id,
+            sidecar: side.as_ref().map(|x| (x.pid, x.port)),
             revision: p.revision,
             run,
             root,
@@ -419,6 +445,14 @@ impl Runtime {
                 .get(&id)
                 .ok_or("Ownership unconfirmed")?
                 .stop()?;
+            if r.sidecar.is_some() {
+                if let Some(side) = Job::open(r.run, "xray")? {
+                    side.stop()?;
+                    if let Some((pid, port)) = r.sidecar {
+                        crate::network::wait_closed(pid, port)?;
+                    }
+                }
+            }
             self.handles.remove(&id);
             fs::remove_file(r.path(&s.root)).map_err(err)?;
             s.record(id, "stopped")

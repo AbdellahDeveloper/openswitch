@@ -6,6 +6,8 @@ foreach ($dir in "tmp","cargo","bun","target","webview") {
 }
 $env:TEMP = "$PWD\.local\tmp"
 $env:TMP = $env:TEMP
+$env:RUST_TEST_THREADS = "1"
+$env:CARGO_BUILD_JOBS = "1"
 $env:BUN_TMPDIR = $env:TEMP
 $env:CARGO_HOME = "$PWD\.local\cargo"
 $env:CARGO_TARGET_DIR = "$PWD\.local\target"
@@ -22,6 +24,7 @@ function Invoke-CheckedCommand([string]$Program, [string[]]$Arguments) {
 }
 if ($Action -eq "setup") {
     Invoke-CheckedCommand bun @("install","--frozen-lockfile")
+    & "$PSScriptRoot\stage-xray.ps1"
     exit
 }
 if ($Action -eq "dev") {

@@ -51,6 +51,7 @@ mod tests {
     }
 }
 pub mod discovery;
+pub mod network;
 pub mod recipe;
 pub mod runtime;
 pub mod store;
