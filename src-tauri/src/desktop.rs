@@ -350,6 +350,11 @@ pub async fn api(
     let result = tauri::async_runtime::spawn_blocking(move || -> Result<Value> {
         match action.as_str() {
             "discover" => Ok(json!(discover())),
+            "open_repository" => {
+                // Only the fixed project address may leave this webview.
+                open::that("https://github.com/AbdellahDeveloper/openswitch").map_err(err)?;
+                Ok(Value::Null)
+            }
             "usage_review"|"usage_read"=>usage_request(&state,&input,action=="usage_review"),
  "health"=>{
  let id:Uuid=serde_json::from_value(input["id"].clone()).map_err(err)?;

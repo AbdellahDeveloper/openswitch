@@ -1,12 +1,16 @@
 import {expect,test,type Page} from '@playwright/test'
 async function desktop(page:Page){
  await page.addInitScript(()=>{
- let profiles:any[]=[],readings=0
+ let profiles:any[]=[],readings=0,custom:string|undefined
  Object.assign(window,{isTauri:true,__TAURI_INTERNALS__:{
  transformCallback:()=>1,invoke:async(cmd:string,data:any)=>{
  if(cmd==='desktop_info')return {version:'0.1.0',cpu:'x86_64',storage:'<b>test</b>'}
  if(cmd!=='api')return 1
  const {action,input}=data
+ if(action==='open_repository'){(window as any).repository=input;return}
+ if(action==='connections')return {items:[],custom}
+ if(action==='pick')return 'D:\\Network\\xray.exe'
+ if(action==='xray'){custom=input.path;return}
  if(action==='list')return {profiles,revision:1}
  if(action==='discover')return [{app:'Chrome',path:'D:\\Foo\\Chrome.exe'},{app:'Codex',path:'D:\\Foo\\ChatGPT.exe'}]
  if(action==='usage_review')return {hash:'D'.repeat(64),path:'D:\\Foo\\resources\\codex.exe'}
@@ -31,7 +35,15 @@ test('declines access without desktop IPC',async({page})=>{
 test('renders desktop metadata without injecting markup',async({page})=>{
  await desktop(page)
  await page.getByRole('button',{name:'Settings',exact:true}).click()
+ await expect(page.getByText('<b>test</b>')).toHaveCount(0)
+ await page.getByRole('button',{name:'About us'}).click()
+ await expect(page.getByRole('dialog')).toContainText('Abdellah El Idrissi')
+ await expect(page.getByRole('dialog')).toContainText('Version 0.1.0')
  await expect(page.getByText('<b>test</b>')).toBeVisible()
+ await page.screenshot({path:'.local/about.png',animations:'disabled'})
+ await page.keyboard.press('Escape')
+ await page.getByRole('button',{name:/GitHub Repository/}).click()
+ await expect.poll(()=>page.evaluate(()=>(window as any).repository)).toEqual({})
  await expect(page.locator('b')).toHaveCount(0)
 })
 test('create, filter, launch, stop and remove while retaining files',async({page})=>{
@@ -155,4 +167,26 @@ test('dark by default, opaque alert hints, remembered theme and workspace shortc
  await expect(page.getByRole('heading',{name:'Overview'})).toBeVisible()
  await button('Workspace menu').click()
  await expect(page.getByRole('menuitem',{name:'Hide to tray'})).toBeVisible()
+})
+
+test('network help, connection entry and review before changing engines',async({page})=>{
+ await desktop(page)
+ const button=(name:string)=>page.getByRole('button',{name,exact:true})
+ await button('Settings').click()
+ await page.screenshot({path:'.local/settings.png',animations:'disabled'})
+ await button('What is VLESS?').hover()
+ await expect(page.getByRole('tooltip')).toContainText('vless://')
+ await button('What is Xray?').focus()
+ await expect(page.getByRole('tooltip',{name:/Xray runs/})).toContainText('runs locally')
+ await expect(page.getByRole('tooltip',{name:/VLESS is/})).toHaveCount(0)
+ await page.keyboard.press('Escape')
+ await button('Add connection').click()
+ await expect(page.getByLabel('Secret link')).toHaveAttribute('type','password')
+ await page.keyboard.press('Escape')
+ await button('Choose Xray executable').click()
+ await expect(page.getByRole('dialog')).toContainText('xray.exe')
+ await button('Approve executable').click()
+ await expect(page.getByText('D:\\Network\\xray.exe')).toBeVisible()
+ await button('Use bundled version').click()
+ await expect(page.getByText('Bundled version 26.3.27')).toBeVisible()
 })

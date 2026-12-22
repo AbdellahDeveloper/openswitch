@@ -19,7 +19,7 @@ import {Alert,AlertTitle,AlertDescription} from '@/components/ui/alert'
 import {Empty,EmptyHeader,EmptyTitle,EmptyDescription,EmptyContent} from '@/components/ui/empty'
 import {Select,SelectTrigger,SelectValue,SelectContent,SelectGroup,SelectItem} from '@/components/ui/select'
 import {Separator} from '@/components/ui/separator'
-import {Activity as Pulse,AppWindow,ArrowUpRight,Boxes,ChevronRight,ChevronsUpDown,Copy,FileCog,Folder,Globe,History,Layers,LayoutDashboard,ListFilter,Moon,MoreHorizontal,PanelLeft,Pencil,Play,Plus,RotateCw,Search,Settings,ShieldCheck,Square,Trash2,UserRound} from 'lucide-react'
+import {Activity as Pulse,AppWindow,ArrowUpRight,Boxes,ChevronRight,ChevronsUpDown,Copy,FileCog,Folder,Globe,History,Layers,LayoutDashboard,ListFilter,CodeXml,Heart,Info,Moon,MoreHorizontal,PanelLeft,Pencil,Play,Plus,RotateCw,Search,Settings,ShieldCheck,Square,Trash2,UserRound} from 'lucide-react'
 import {DropdownMenu,DropdownMenuTrigger,DropdownMenuGroup,DropdownMenuContent,DropdownMenuItem,DropdownMenuSeparator} from '@/components/ui/dropdown-menu'
 import {apps,appName,call,filterProfiles,reason,running,shrinkHash,type SystemInfo,type Profile,type Snapshot,type Installation,type Activity} from './api'
 import {RouteStatus,ConnectionsCard,useHealth} from './routes'
@@ -42,9 +42,34 @@ function Appearance(){
  </CardContent></Card>
 }
 function About({info}:{info:SystemInfo}){
- return <Card><CardHeader><CardTitle>About OpenSwitch</CardTitle><CardDescription>Profile manager for Windows</CardDescription></CardHeader>
- <CardContent><dl className="grid grid-cols-[auto_1fr] gap-4 text-sm"><dt className="text-muted-foreground">Architecture</dt><dd>{info.cpu}</dd><dt className="text-muted-foreground">Local storage</dt><dd className="break-all">{info.storage}</dd></dl></CardContent>
- <CardFooter><Badge variant="outline">Version {info.version}</Badge></CardFooter></Card>
+ const [open,setOpen]=useState(false)
+ return <footer className="flex flex-wrap items-center gap-1">
+   <Button size="sm" variant="link" onClick={()=>setOpen(true)}><Info data-icon="inline-start"/>About us</Button>
+   <Separator orientation="vertical" className="max-h-4"/>
+   <Button size="sm" variant="link" onClick={()=>call('open_repository').catch(e=>toast.error(reason(e)))}>
+    <CodeXml data-icon="inline-start"/>GitHub Repository (Open Source!)<ArrowUpRight data-icon="inline-end"/>
+   </Button>
+   <Dialog open={open} onOpenChange={setOpen}>
+    <DialogContent className="sm:max-w-md">
+     <DialogHeader>
+      <div className="mb-3 flex items-center gap-3">
+       <img src="/mark.svg" alt="" className="size-12 rounded-xl border"/>
+       <div className="flex flex-col items-start gap-1.5">
+        <DialogTitle>OpenSwitch</DialogTitle>
+        <Badge variant="secondary">Version {info.version}</Badge>
+       </div>
+      </div>
+      <DialogDescription>Run multiple accounts side by side on Windows. Each profile has its own files, settings and network preferences.</DialogDescription>
+     </DialogHeader>
+     <div className="flex items-center gap-1.5 text-sm">Built with <Heart aria-label="love" className="size-4 fill-current"/> by <strong className="font-medium">Abdellah El Idrissi</strong></div>
+     <Separator/>
+     <dl className="flex flex-col gap-2 text-xs">
+      <div className="flex justify-between gap-4"><dt className="text-muted-foreground">Architecture</dt><dd>{info.cpu}</dd></div>
+      <div className="flex justify-between gap-4"><dt className="shrink-0 text-muted-foreground">Local storage</dt><dd className="min-w-0 break-all text-right">{info.storage}</dd></div>
+     </dl>
+    </DialogContent>
+   </Dialog>
+ </footer>
 }
 function Desktop({info}:{info:SystemInfo}){
  const [page,navigate]=useState<Page>('Profiles'),[collapsed,collapse]=useState(false)
@@ -130,7 +155,7 @@ function Desktop({info}:{info:SystemInfo}){
  </aside>
  <main className="flex min-w-0 flex-1 flex-col">
  <header className="flex h-14 shrink-0 items-center gap-3 border-b px-5 text-sm"><Button size="icon-sm" aria-label="Toggle sidebar" variant="ghost" onClick={()=>collapse(!collapsed)}><PanelLeft/></Button><Separator orientation="vertical" className="max-h-4"/><button type="button" className="text-muted-foreground hover:text-foreground hover:underline underline-offset-4" onClick={()=>{navigate('Overview');search('')}}>Workspace</button><ChevronRight className="size-3.5 text-muted-foreground"/>{page}</header>
- <div className="min-h-0 flex-1 overflow-y-auto"><div className="mx-auto flex max-w-[1400px] flex-col gap-6 p-7 xl:p-9">
+ <div key={page} className="min-h-0 flex-1 overflow-y-auto"><div className="mx-auto flex max-w-[1400px] flex-col gap-6 p-7 xl:p-9">
  <div className="flex items-center justify-between gap-3"><div><h1 className="text-2xl font-semibold tracking-tight">{page}</h1><p className="mt-1 text-sm text-muted-foreground">{{Profiles:'Manage independent spaces for your desktop apps.',Overview:'A snapshot of this workspace.',Applications:'Detected installations and saved executables.',Compatibility:'Check approved files before launching.',Activity:'Recent events on this PC.',Settings:'Appearance, notifications and network preferences.'}[page]}</p></div>
  <div className="flex gap-2">{['Profiles','Applications'].includes(page)&&<Tooltip><TooltipTrigger asChild><Button size="icon-sm" aria-label="Refresh" variant="outline" onClick={()=>{approve({});rescan(v=>v+1);refresh();navigate(page)}}><RotateCw/></Button></TooltipTrigger><TooltipContent>Refresh applications and profiles</TooltipContent></Tooltip>}{['Profiles','Applications','Overview'].includes(page)&&newButton}</div></div>
  {error&&<Alert><AlertTitle>Action unavailable</AlertTitle><AlertDescription>{error}<Button size="sm" variant="link" onClick={refresh}>Retry</Button></AlertDescription></Alert>}
@@ -166,7 +191,7 @@ function Desktop({info}:{info:SystemInfo}){
  })}</div>}
  {page==='Compatibility'&&<div className="flex flex-col divide-y rounded-xl border">{!profiles.length&&<Empty>No saved executables</Empty>}{profiles.map(x=><div className="flex items-center gap-3 p-4" key={x.id}><div className="min-w-0 flex-1">{metadata(x.name+' · '+appName[x.app],x.executable)}</div><Badge variant="outline">{status(x)}</Badge><Button size="sm" variant="outline" disabled={x.status!=='Stopped'} onClick={()=>editor({existing:x})}>Review</Button></div>)}</div>}
  {page==='Activity'&&<><Input placeholder="Filter by name or event…" value={query} onChange={e=>search(e.target.value)}/><div className="divide-y rounded-xl border">{!history.length&&<Empty>No activity yet</Empty>}{history.map((v,i)=>{const label=(profiles.find(x=>x.id===v.id)?.name??v.id.slice(0,8))+' · '+v.action;return label.toLowerCase().includes(query.toLowerCase())?<div className="flex justify-between gap-4 px-5 py-3 text-sm" key={i}>{label}<span className="text-muted-foreground">{new Date(v.at*1000).toLocaleString()}</span></div>:null})}</div></>}
- {page==='Settings'&&<div className="flex w-full max-w-3xl flex-col gap-4"><Appearance/><UsageSettings m={monitor}/><ConnectionsCard/><About info={info}/></div>}
+ {page==='Settings'&&<div className="flex w-full max-w-4xl flex-col gap-4"><Appearance/><UsageSettings m={monitor}/><ConnectionsCard/><About info={info}/></div>}
  </div></div></main>
  {editing&&<Editor {...editing} installed={installed} close={()=>editor(undefined)} saved={id=>{editor(undefined);selectProfile(id);approve({});rescan(v=>v+1);load();toast.success('Profile saved')}}/>}
  {confirm&&<Dialog open onOpenChange={()=>ask(undefined)}><DialogContent><DialogHeader><DialogTitle>{confirm.kind} {confirm.p?.name??'OpenSwitch'}?</DialogTitle><DialogDescription>{confirm.kind==='Quit'?'All managed profiles will be stopped.':confirm.kind==='Delete'?'The profile will be removed. Its data folder is kept by default.':'This will stop the profile and its child processes.'} Save any unsaved work first.</DialogDescription></DialogHeader>
