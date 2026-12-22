@@ -22,4 +22,8 @@ These checks cover the Windows launch and stop lifecycle. They use new disposabl
 
 These checks do not establish account isolation on remote services. Windows credentials, registry keys, system networking, shared OS services and app-specific data outside of the managed folders may still be shared. Test accounts are necessary to verify sign-in and remote usage independently.
 
+## Usage checks
+
+The signed-out test uses the installed Codex helper with an empty temporary home. It verifies the account limits request produces a sign-in error. No account is connected and no conversation is started. The successful reading, reset and muted alert scenarios use simulated responses. Claude usage parsing is tested with fixtures only.
+
 The setup and repeatable commands are in [the README](../README.md). No third-party desktop installations or generated profile data are included in Git.

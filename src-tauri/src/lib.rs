@@ -58,3 +58,4 @@ pub mod runtime;
 pub mod store;
 #[cfg(test)]
 mod store_tests;
+pub mod usage;
