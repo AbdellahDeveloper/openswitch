@@ -253,6 +253,84 @@ impl Desktop {
         }
     }
 }
+fn usage_request(state: &State, input: &Value, review: bool) -> Result<Value> {
+    use openswitch::{network, recipe, runtime::Job, usage};
+    let id: Uuid = serde_json::from_value(input["id"].clone()).map_err(err)?;
+    let run: Uuid = serde_json::from_value(input["run"].clone()).map_err(err)?;
+    let (profile, receipt, root) = {
+        let mut d = state.lock().map_err(|_| "Busy")?;
+        let Desktop { store, runs, .. } = &mut *d;
+        let s = store.as_ref().ok_or("Manager closed")?;
+        let r = runs
+            .status(s, id)?
+            .filter(|r| r.run == run)
+            .ok_or("Start this profile first")?;
+        (s.catalog.profile(id)?.clone(), r, s.path(id))
+    };
+    if review {
+        let path = usage::helper(&profile)?;
+        let hash = inspect(&path)?.1;
+        return Ok(json!({"path":path,"hash":hash}));
+    }
+    let hash = input["hash"].as_str().ok_or("Approve usage helper")?;
+    let app = Job::open(run, "app")?.ok_or("Stopped")?;
+    let valid = || app.active().is_ok_and(|n| n > 0);
+    if let Some((pid, port)) = receipt.sidecar {
+        if !Job::open(run, "xray")?.is_some_and(|j| j.contains(pid)) || !network::owns(pid, port)? {
+            return Err("Restart the route".into());
+        }
+        network::probe(Some(&format!("socks5://127.0.0.1:{port}")))?;
+    }
+    let plan = recipe::plan(&profile, root, receipt.sidecar.map(|(_, port)| port))?;
+    let result = usage::query(&profile, plan, hash, valid)?;
+    if !valid() {
+        return Err("Profile stopped".into());
+    }
+    Ok(result)
+}
+fn tray_readings(app: &tauri::AppHandle, input: &Value) -> Result<Value> {
+    use tauri::menu::MenuBuilder;
+    let Some(tray) = app.tray_by_id("workspace") else {
+        return Err("Tray unavailable".into());
+    };
+    let mut menu = MenuBuilder::new(app)
+        .text("open", "Open OpenSwitch")
+        .text("profiles", "Profiles")
+        .separator();
+    let mut tip = "OpenSwitch".to_string();
+    if let Some(rows) = input["rows"].as_array() {
+        for row in rows.iter().take(500) {
+            let Some(id) = row["id"].as_str().and_then(|s| Uuid::parse_str(s).ok()) else {
+                continue;
+            };
+            let line = row["label"]
+                .as_str()
+                .unwrap_or("")
+                .chars()
+                .filter(|c| !c.is_control())
+                .take(128)
+                .collect::<String>();
+            if tip.encode_utf16().count() + line.encode_utf16().count() < 125 {
+                tip.push('\n');
+                tip.push_str(&line);
+            }
+            menu = menu.text(format!("profile-{id}"), line.replace('&', "&&"));
+        }
+    }
+    let menu = menu
+        .separator()
+        .text("period-five", "Five hours")
+        .text("period-week", "Week")
+        .text("period-both", "Both periods")
+        .text("usage-settings", "Display and alerts…")
+        .separator()
+        .text("quit", "Quit OpenSwitch…")
+        .build()
+        .map_err(err)?;
+    tray.set_menu(Some(menu)).map_err(err)?;
+    tray.set_tooltip(Some(tip)).map_err(err)?;
+    Ok(Value::Null)
+}
 #[tauri::command]
 pub async fn api(
     window: tauri::WebviewWindow,
@@ -260,6 +338,9 @@ pub async fn api(
     action: String,
     input: Value,
 ) -> Result<Value> {
+    if action == "tray_readings" {
+        return tray_readings(window.app_handle(), &input);
+    }
     if action == "hide" {
         window.hide().map_err(err)?;
         return Ok(Value::Null);
@@ -269,6 +350,7 @@ pub async fn api(
     let result = tauri::async_runtime::spawn_blocking(move || -> Result<Value> {
         match action.as_str() {
             "discover" => Ok(json!(discover())),
+            "usage_review"|"usage_read"=>usage_request(&state,&input,action=="usage_review"),
  "health"=>{
  let id:Uuid=serde_json::from_value(input["id"].clone()).map_err(err)?;
  let r={
@@ -335,7 +417,7 @@ pub fn tray(app: &tauri::App) -> tauri::Result<()> {
             let _ = w.set_focus();
         }
     }
-    let mut b = TrayIconBuilder::new()
+    let mut b = TrayIconBuilder::with_id("workspace")
         .menu(&menu)
         .show_menu_on_left_click(false)
         .tooltip("OpenSwitch");
