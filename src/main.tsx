@@ -19,12 +19,13 @@ import {Alert,AlertTitle,AlertDescription} from '@/components/ui/alert'
 import {Empty,EmptyHeader,EmptyTitle,EmptyDescription,EmptyContent} from '@/components/ui/empty'
 import {Select,SelectTrigger,SelectValue,SelectContent,SelectGroup,SelectItem} from '@/components/ui/select'
 import {Separator} from '@/components/ui/separator'
-import {Activity as Pulse,AppWindow,ArrowUpRight,Boxes,ChevronRight,ChevronsUpDown,Copy,FileCog,Folder,Globe,History,Layers,LayoutDashboard,ListFilter,CodeXml,Heart,Info,Moon,MoreHorizontal,PanelLeft,Pencil,Play,Plus,RotateCw,Search,Settings,ShieldCheck,Square,Trash2,UserRound} from 'lucide-react'
+import {Activity as Pulse,ChevronDown,ArrowUpRight,Boxes,ChevronRight,ChevronsUpDown,Copy,FileCog,Folder,Globe,History,Layers,LayoutDashboard,ListFilter,CodeXml,Heart,Info,Moon,MoreHorizontal,PanelLeft,Pencil,Play,Plus,RotateCw,Search,Settings,ShieldCheck,Square,Trash2,UserRound} from 'lucide-react'
 import {DropdownMenu,DropdownMenuTrigger,DropdownMenuGroup,DropdownMenuContent,DropdownMenuItem,DropdownMenuSeparator} from '@/components/ui/dropdown-menu'
 import {apps,appName,call,filterProfiles,reason,running,shrinkHash,type SystemInfo,type Profile,type Snapshot,type Installation,type Activity} from './api'
 import {RouteStatus,ConnectionsCard,useHealth} from './routes'
 import {useUsage,Usage,UsageSettings} from './usage'
 import {BrowserPair} from './browser'
+import {AppIcon} from './app-icon'
 import {Editor} from './editor'
 import {cn} from '@/lib/utils'
 import './styles.css'
@@ -76,6 +77,7 @@ function Desktop({info}:{info:SystemInfo}){
  const [profiles,setProfiles]=useState<Profile[]>([]),[installed,setInstalled]=useState<Installation[]>([])
  const [history,setHistory]=useState<Activity[]>([]),[query,search]=useState(''),[filter,setFilter]=useState('all')
  const [error,fail]=useState(''),[busy,work]=useState(''),[ready,setReady]=useState(false)
+ const [expanded,expand]=useState('')
  const [chosen,select]=useState(''),[editing,editor]=useState<{existing?:Profile,initial?:Installation}>()
  const [confirm,ask]=useState<Confirmation>(),[erase,setErase]=useState(false)
  const [hashes,approve]=useState<Record<string,string>>({})
@@ -168,28 +170,68 @@ function Desktop({info}:{info:SystemInfo}){
  <div className="relative mb-4 mt-1 flex h-16 w-32 items-center justify-center">{[Boxes,Layers,Globe].map((I,i)=><div key={i} className={cn('absolute flex size-14 items-center justify-center rounded-xl border bg-background shadow-sm',i===0&&'-translate-x-9 -rotate-12',i===1&&'z-10 -translate-y-2',i===2&&'translate-x-9 rotate-12')}><I className="size-6" strokeWidth={1.5}/></div>)}</div>
  <EmptyTitle>{profiles.length?'No matching profiles':'Create your first profile'}</EmptyTitle><EmptyDescription>{profiles.length?'Try a different application, name or status.':'Keep separate sign-ins, settings and files for each account. Start with an app installed on this PC.'}</EmptyDescription></EmptyHeader>
  <EmptyContent>{profiles.length?<Button variant="outline" onClick={()=>{search('');setFilter('all')}}>Clear filters</Button>:<Button variant="outline" onClick={()=>navigate('Applications')}>View applications<ArrowUpRight data-icon="inline-end"/></Button>}</EmptyContent></Empty>:
- <div className="grid items-start gap-5 min-[1040px]:grid-cols-[minmax(0,1fr)_295px]">
+ <div className="grid items-start gap-5 min-[1000px]:grid-cols-[minmax(0,1fr)_minmax(352px,41%)]">
  <div className="flex min-w-0 flex-col gap-6">{apps.map(a=>{
  const group=rows.filter(r=>r.app===a);return !group.length?null:<div key={a} className="flex flex-col gap-2"><div className="flex items-center gap-2 text-sm font-medium">{appName[a]}<Badge variant="secondary">{group.length}</Badge></div>
  <div className="divide-y overflow-hidden rounded-xl border">{group.map(x=><div key={x.id} onClick={()=>select(x.id)} className={cn('flex items-center gap-3 px-3 py-3.5',p.id===x.id?'bg-muted/75':'hover:bg-muted/40')}>
- <button type="button" className="flex min-w-0 flex-1 items-center gap-3 text-left" onClick={()=>select(x.id)}><span className="flex size-9 shrink-0 items-center justify-center rounded-lg border bg-background"><AppWindow className="size-5" strokeWidth={1.5}/></span><span className="flex min-w-0 flex-col"><span className="truncate text-sm font-medium">{x.name}</span><span className="text-xs text-muted-foreground">{x.status} · {x.route.kind}</span></span></button>
+ <button type="button" className="flex min-w-0 flex-1 items-center gap-3 text-left" onClick={()=>select(x.id)}><AppIcon app={x.app} className="size-7"/><span className="flex min-w-0 flex-col"><span className="truncate text-sm font-medium">{x.name}</span><span className="text-xs text-muted-foreground">{x.status} · {x.route.kind}</span></span></button>
  {run(x)}{rowMenu(x)}</div>)}</div></div>
  })}</div>
- <Card className="min-w-0"><CardHeader><div className="flex items-center gap-2"><span style={{backgroundColor:p.color}} className="size-2.5 shrink-0 rounded-full"/><CardTitle className="truncate">{p.name}</CardTitle></div><CardDescription>{appName[p.app]} · {p.status}</CardDescription></CardHeader>
- <CardContent className="flex flex-col gap-4"><Separator/>{metadata('Network',p.route.kind)}<RouteStatus key={p.id+p.revision+(p.run??'')} p={p} health={health[p.id]}/><Usage key={p.id+(p.run??'')} p={p} m={monitor}/><BrowserPair key={p.id+p.run} profile={p} profiles={profiles} select={selectProfile}/>{metadata('Application file',p.executable)}{metadata(status(p),shrinkHash(p.hash))}{metadata('Data folder',p.path)}
- {status(p)==='Changed'&&<Alert><AlertDescription>The file changed. Review it in Edit profile.</AlertDescription></Alert>}
- </CardContent><CardFooter className="flex-wrap gap-2"><Button variant="outline" size="sm" disabled={p.status!=='Stopped'} onClick={()=>editor({existing:p})}><Pencil data-icon="inline-start"/>Edit</Button><Button size="sm" variant="outline" onClick={()=>perform('folder',p)}><Folder data-icon="inline-start"/>Folder</Button>{rowMenu(p)}</CardFooter></Card>
+ <Card key={p.id} className="min-w-0 gap-5" aria-label="Selected profile" role="region">
+  <CardHeader>
+   <div className="flex min-w-0 items-center gap-3">
+    <AppIcon app={p.app} className="size-10"/>
+    <div className="flex min-w-0 flex-1 flex-col gap-1">
+     <div className="flex min-w-0 items-center gap-2">
+      <CardTitle className="truncate py-0.5" title={p.name}>{p.name}</CardTitle>
+      <span style={{backgroundColor:p.color}} className="size-2 shrink-0 rounded-full ring-1 ring-foreground/30"/>
+     </div>
+     <CardDescription>{appName[p.app]}</CardDescription>
+    </div>
+    <Badge variant={running(p)?'default':'secondary'}>{p.status}</Badge>
+   </div>
+  </CardHeader>
+  <CardContent className="flex flex-col gap-4">
+   <div className="flex items-center justify-between gap-3 text-sm">
+    <span className="text-muted-foreground">Network</span>
+    <span>{p.route.kind==='Vless'?'VLESS':p.route.kind==='System'?'System default':'Proxy'}</span>
+   </div>
+   {['Changed','Missing','Unavailable'].includes(status(p))&&<Alert><AlertDescription>{status(p)==='Changed'?'The file changed. Review it in Edit profile.':'The application file is unavailable. Review its location in Edit profile.'}</AlertDescription></Alert>}
+   <Usage key={p.id+(p.run??'')} p={p} m={monitor}/>
+   {running(p)&&p.browser&&<BrowserPair key={p.id+p.run} profile={p} profiles={profiles} select={selectProfile}/>}
+   <div className="flex items-center gap-2">
+    <Button className="flex-1" variant="outline" size="sm" disabled={p.status!=='Stopped'} onClick={()=>editor({existing:p})}><Pencil data-icon="inline-start"/>Edit</Button>
+    <Button className="flex-1" size="sm" variant="outline" onClick={()=>perform('folder',p)}><Folder data-icon="inline-start"/>Folder</Button>
+    {rowMenu(p)}
+   </div>
+  </CardContent>
+  <CardFooter className="flex-col items-stretch gap-4 border-t">
+   <Button size="sm" variant="ghost" className="justify-between" aria-expanded={expanded===p.id} aria-controls="profile-info" onClick={()=>expand(expanded===p.id?'':p.id)}>
+    Additional info<ChevronDown data-icon="inline-end" className={cn('transition-transform',expanded===p.id&&'rotate-180')}/>
+   </Button>
+   <div id="profile-info" hidden={expanded!==p.id}>
+    <div className="flex min-w-0 flex-col gap-4">
+     <RouteStatus key={p.id+p.revision+(p.run??'')} p={p} health={health[p.id]}/>
+     {(!running(p)||!p.browser)&&<BrowserPair key={p.id+p.run} profile={p} profiles={profiles} select={selectProfile}/>}
+     <Separator/>
+     {metadata('Application file',p.executable)}
+     {metadata('SHA-256 · '+status(p),shrinkHash(p.hash))}
+     {metadata('Data folder',p.path)}
+    </div>
+   </div>
+  </CardFooter>
+ </Card>
  </div>}
  </>}
- {page==='Overview'&&<><div className="grid grid-cols-3 gap-4">{metrics.map(([label,value,I])=><Card key={label}><CardHeader><CardDescription className="flex justify-between">{label}<I className="size-4"/></CardDescription><CardTitle className="text-3xl tabular-nums">{value}</CardTitle></CardHeader></Card>)}</div><h2 className="font-medium">Running profiles</h2>{!active.length?<Empty className="border">No profiles are running</Empty>:active.map(x=><Button key={x.id} variant="outline" className="justify-between" onClick={()=>selectProfile(x.id)}>{x.name} · {appName[x.app]}<ChevronRight data-icon="inline-end"/></Button>)}</>}
+ {page==='Overview'&&<><div className="grid grid-cols-3 gap-4">{metrics.map(([label,value,I])=><Card key={label}><CardHeader><CardDescription className="flex justify-between">{label}<I className="size-4"/></CardDescription><CardTitle className="text-3xl tabular-nums">{value}</CardTitle></CardHeader></Card>)}</div><h2 className="font-medium">Running profiles</h2>{!active.length?<Empty className="border">No profiles are running</Empty>:active.map(x=><Button key={x.id} variant="outline" className="justify-between" onClick={()=>selectProfile(x.id)}><span className="flex items-center gap-2"><AppIcon app={x.app}/>{x.name} · {appName[x.app]}</span><ChevronRight data-icon="inline-end"/></Button>)}</>}
  {page==='Applications'&&<div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">{apps.map(a=>{
  const found=installed.filter(i=>i.app===a), related=profiles.filter(p=>p.app===a)
  const paths=[...new Set([...found.map(v=>v.path),...related.map(v=>v.executable)])]
- return <Card key={a}><CardHeader><div className="mb-2 flex justify-between"><AppWindow className="size-6" strokeWidth={1.5}/><Badge variant={found.length?'secondary':'outline'}>{found.length?'Detected':'Manual setup'}</Badge></div><CardTitle>{appName[a]}</CardTitle><CardDescription>{related.length} profiles</CardDescription></CardHeader>
+ return <Card key={a}><CardHeader><div className="mb-2 flex justify-between"><AppIcon app={a} className="size-9"/><Badge variant={found.length?'secondary':'outline'}>{found.length?'Detected':'Manual setup'}</Badge></div><CardTitle>{appName[a]}</CardTitle><CardDescription>{related.length} profiles</CardDescription></CardHeader>
  <CardContent className="flex flex-1 flex-col gap-2 text-xs text-muted-foreground">{paths.map(path=><p key={path} className="break-all">{path}</p>)}{!paths.length&&'Browse to an installation to get started.'}{related.map(x=><Button key={x.id} variant="link" size="sm" className="justify-start px-0" onClick={()=>selectProfile(x.id)}>{x.name}<ChevronRight data-icon="inline-end"/></Button>)}</CardContent>
  <CardFooter><Button variant="outline" size="sm" onClick={()=>editor({initial:found[0]??{app:a,path:''}})}><Plus data-icon="inline-start"/>Add profile</Button></CardFooter></Card>
  })}</div>}
- {page==='Compatibility'&&<div className="flex flex-col divide-y rounded-xl border">{!profiles.length&&<Empty>No saved executables</Empty>}{profiles.map(x=><div className="flex items-center gap-3 p-4" key={x.id}><div className="min-w-0 flex-1">{metadata(x.name+' · '+appName[x.app],x.executable)}</div><Badge variant="outline">{status(x)}</Badge><Button size="sm" variant="outline" disabled={x.status!=='Stopped'} onClick={()=>editor({existing:x})}>Review</Button></div>)}</div>}
+ {page==='Compatibility'&&<div className="flex flex-col divide-y rounded-xl border">{!profiles.length&&<Empty>No saved executables</Empty>}{profiles.map(x=><div className="flex items-center gap-3 p-4" key={x.id}><AppIcon app={x.app} className="size-6"/><div className="min-w-0 flex-1">{metadata(x.name+' · '+appName[x.app],x.executable)}</div><Badge variant="outline">{status(x)}</Badge><Button size="sm" variant="outline" disabled={x.status!=='Stopped'} onClick={()=>editor({existing:x})}>Review</Button></div>)}</div>}
  {page==='Activity'&&<><Input placeholder="Filter by name or event…" value={query} onChange={e=>search(e.target.value)}/><div className="divide-y rounded-xl border">{!history.length&&<Empty>No activity yet</Empty>}{history.map((v,i)=>{const label=(profiles.find(x=>x.id===v.id)?.name??v.id.slice(0,8))+' · '+v.action;return label.toLowerCase().includes(query.toLowerCase())?<div className="flex justify-between gap-4 px-5 py-3 text-sm" key={i}>{label}<span className="text-muted-foreground">{new Date(v.at*1000).toLocaleString()}</span></div>:null})}</div></>}
  {page==='Settings'&&<div className="flex w-full max-w-4xl flex-col gap-4"><Appearance/><UsageSettings m={monitor}/><ConnectionsCard/><About info={info}/></div>}
  </div></div></main>

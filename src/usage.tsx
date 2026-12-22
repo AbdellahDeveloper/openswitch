@@ -104,7 +104,7 @@ export function UsageSettings({m}:{m:Monitor}){
 }
 export function Usage({p,m}:{p:Profile,m:Monitor}){
  const [choice,choose]=useState<Approval>(),[busy,work]=useState(false)
- if(p.app==='Claude')return <p className="text-xs text-muted-foreground">Claude usage unavailable. No authorized provider connected.</p>
+ if(p.app==='Claude'&&running(p))return <p className="text-xs text-muted-foreground">Claude usage unavailable. No authorized provider connected.</p>
  if(p.app!=='Codex'||!running(p)||!p.run)return null
  const state=m.states[p.run],context=state?.data?.context
  return <div className="flex flex-col gap-2 text-xs">
