@@ -476,6 +476,14 @@ impl Runtime {
         if s.catalog.profile(id)?.revision != revision {
             return Err("Stale deletion request".into());
         }
+        let p = s.catalog.profile(id)?;
+        let bash = if p.app == App::KimiCode {
+            p.executable
+                .parent()
+                .map(|d| d.join("resources/windows-bash/usr"))
+        } else {
+            None
+        };
         let stopped = self.stop(s, id).is_ok();
         if !stopped {
             ensure(&s.root.join("runtime"))?;
@@ -492,31 +500,120 @@ impl Runtime {
             return Err("Record removed. Ownership unknown, data retained.".into());
         }
         if erase {
-            erase_tree(&s.path(id))
+            erase_tree(&s.path(id), bash.as_deref())
                 .map_err(|e| format!("Record removed. Data cleanup failed: {e}"))?
         }
         Ok(())
     }
 }
-fn erase_tree(path: &Path) -> Result<()> {
-    fn validate(p: &Path) -> Result<()> {
-        guard(p)?;
+// Kimi creates two directory junctions into its own bundled shell.
+// Inspect the link itself. Never enumerate or erase its destination.
+fn known_bash_link(root: &Path, p: &Path, bash: &Path) -> bool {
+    let Some(rel) = p.strip_prefix(root.join("user-data/windows-bash")).ok() else {
+        return false;
+    };
+    let parts = rel
+        .iter()
+        .map(|x| x.to_str().unwrap_or(""))
+        .collect::<Vec<_>>();
+    let [version, "usr", leaf @ ("lib" | "share")] = parts.as_slice() else {
+        return false;
+    };
+    if version.len() != 64 || !version.bytes().all(|v| v.is_ascii_hexdigit()) {
+        return false;
+    }
+    let Ok(target) = fs::read_link(p) else {
+        return false;
+    };
+    let Some(raw) = target.to_str() else {
+        return false;
+    };
+    let expected = bash.join(leaf).to_string_lossy().replace('/', r"\");
+    raw.strip_prefix(r"\\?\")
+        .unwrap_or(raw)
+        .eq_ignore_ascii_case(&expected)
+}
+fn erase_tree(path: &Path, bash: Option<&Path>) -> Result<()> {
+    fn validate(root: &Path, p: &Path, bash: Option<&Path>) -> Result<()> {
+        if let Err(e) = guard(p) {
+            if bash.is_some_and(|b| known_bash_link(root, p, b)) {
+                return Ok(());
+            }
+            return Err(e);
+        }
         if p.is_dir() {
-            for e in fs::read_dir(p).map_err(err)? {
-                validate(&e.map_err(err)?.path())?
+            for entry in fs::read_dir(p).map_err(err)? {
+                validate(root, &entry.map_err(err)?.path(), bash)?
             }
         }
         Ok(())
     }
-    validate(path)?;
-    if path.exists() {
-        fs::remove_dir_all(path).map_err(err)?
+    // A signalled job can still have pending Windows file teardown.
+    let deadline = Instant::now() + Duration::from_secs(30);
+    loop {
+        validate(path, path, bash)?;
+        if !path.try_exists().map_err(err)? {
+            return Ok(());
+        }
+        match fs::remove_dir_all(path) {
+            Ok(()) => return Ok(()),
+            Err(e)
+                if matches!(e.raw_os_error(), Some(5 | 32 | 33 | 145))
+                    && Instant::now() < deadline =>
+            {
+                sleep(Duration::from_millis(150))
+            }
+            Err(e) => return Err(err(e)),
+        }
     }
-    Ok(())
 }
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn erase_waits_for_transient_sharing_violation() {
+        use std::os::windows::fs::OpenOptionsExt;
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("private");
+        fs::create_dir(&path).unwrap();
+        let file = fs::OpenOptions::new()
+            .write(true)
+            .create_new(true)
+            .share_mode(0)
+            .open(path.join("busy"))
+            .unwrap();
+        let releasing = std::thread::spawn(move || {
+            sleep(Duration::from_millis(550));
+            drop(file)
+        });
+        erase_tree(&path, None).unwrap();
+        releasing.join().unwrap();
+        assert!(!path.exists());
+    }
+    #[test]
+    fn shell_junctions_are_never_followed() {
+        let temp = tempfile::tempdir().unwrap();
+        let root = temp.path().join("profile");
+        let bash = temp.path().join("resources/windows-bash/usr");
+        let target = bash.join("lib");
+        let usr = root
+            .join("user-data/windows-bash")
+            .join("a".repeat(64))
+            .join("usr");
+        fs::create_dir_all(&usr).unwrap();
+        fs::create_dir_all(&target).unwrap();
+        fs::write(target.join("outside"), "safe").unwrap();
+        let link = usr.join("lib");
+        let result=Command::new("powershell.exe").args(["-NoProfile","-NonInteractive","-Command","New-Item -ItemType Junction -Path $env:TEST_LINK -Target $env:TEST_DIR -ErrorAction Stop | Out-Null"])
+            .env("TEST_LINK",&link).env("TEST_DIR",&target).creation_flags(CREATE_NO_WINDOW).status().unwrap();
+        assert!(result.success());
+        assert!(erase_tree(&root, None).is_err());
+        assert!(erase_tree(&root, Some(temp.path())).is_err());
+        assert!(link.exists());
+        erase_tree(&root, Some(&bash)).unwrap();
+        assert!(!root.exists());
+        assert!(target.join("outside").is_file());
+    }
     #[test]
     fn quoting() {
         assert_eq!(quote("a b"), "\"a b\"");
