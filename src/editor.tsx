@@ -9,6 +9,7 @@ import {FieldGroup,Field,FieldLabel,FieldDescription} from '@/components/ui/fiel
 import {Select,SelectContent,SelectItem,SelectGroup,SelectTrigger,SelectValue} from '@/components/ui/select'
 import {Alert,AlertDescription} from '@/components/ui/alert'
 import {Spinner} from '@/components/ui/spinner'
+import {AppIcon} from './app-icon'
 import {Badge} from '@/components/ui/badge'
 import {apps,appName,call,reason,shrinkHash,type Kind,type Profile,type Installation} from './api'
 
@@ -53,7 +54,7 @@ export function Editor({existing:p,initial,installed,close,saved}:Props){
  <div className="grid grid-cols-4 gap-1">{steps.map((s,i)=><div key={s} className={i<=step?'h-1 rounded bg-primary':'h-1 rounded bg-muted'}/>)}</div>
  {step===0&&<FieldGroup>
  <Field><FieldLabel>Application</FieldLabel>
- <Select value={app} disabled={!!p||busy} onValueChange={v=>{setApp(v as Kind);choose(installed.find(x=>x.app===v)?.path??'')}}><SelectTrigger className="w-full" aria-label="Application"><SelectValue/></SelectTrigger><SelectContent><SelectGroup>{apps.map(a=><SelectItem key={a} value={a}>{appName[a]}</SelectItem>)}</SelectGroup></SelectContent></Select></Field>
+ <Select value={app} disabled={!!p||busy} onValueChange={v=>{setApp(v as Kind);choose(installed.find(x=>x.app===v)?.path??'')}}><SelectTrigger className="w-full" aria-label="Application"><SelectValue/></SelectTrigger><SelectContent><SelectGroup>{apps.map(a=><SelectItem key={a} value={a}><span className="flex items-center gap-2"><AppIcon app={a}/>{appName[a]}</span></SelectItem>)}</SelectGroup></SelectContent></Select></Field>
  {choices.length>1&&<Field><FieldLabel>Detected installations</FieldLabel><Select value={path} onValueChange={choose}><SelectTrigger className="w-full"><SelectValue placeholder="Choose installation"/></SelectTrigger><SelectContent><SelectGroup>{choices.map(c=><SelectItem key={c.path} value={c.path}>{c.path}</SelectItem>)}</SelectGroup></SelectContent></Select></Field>}
  <Field><FieldLabel htmlFor="exe">Executable</FieldLabel><div className="flex gap-2"><Input disabled={busy} id="exe" placeholder="Path to a Windows .exe" value={path} onChange={e=>choose(e.target.value)}/><Button variant="outline" disabled={busy} onClick={async()=>{try{const f=await call<string|null>('pick');if(f)choose(f)}catch(e){setError(reason(e))}}}><FolderOpen data-icon="inline-start"/>Browse</Button></div>
  <FieldDescription>Choose an installation you trust. OpenSwitch checks its SHA-256 before every launch.</FieldDescription></Field>
@@ -70,7 +71,7 @@ export function Editor({existing:p,initial,installed,close,saved}:Props){
  <input ref={file} type="file" hidden onChange={async e=>{const f=e.target.files?.[0];if(!f)return;if(f.size>262144)return setError('File exceeds 256 KiB');setEnv(await f.text());setError('')}}/>
  </Field></FieldGroup>}
  {step===2&&<RouteFields route={route} set={setRoute}/>}
- {step===3&&<div className="flex flex-col gap-4 text-sm"><div className="flex gap-2 items-center"><Badge>{appName[app]}</Badge><b>{name}</b></div><p className="break-all">{path}</p><div className="flex gap-2 items-center"><ShieldCheck className="size-4"/><code title={hash}>{shrinkHash(hash)}</code></div><p>{route.kind==='Proxy'?route.endpoint:route.kind} · {args.split('\n').filter(Boolean).length} arguments · {env.split('\n').filter(v=>v.includes('=')).length} variables</p><p className="text-muted-foreground">You’ll sign in inside the application after launching this profile.</p></div>}
+ {step===3&&<div className="flex flex-col gap-4 text-sm"><div className="flex gap-2 items-center"><AppIcon app={app} className="size-6"/><Badge variant="secondary">{appName[app]}</Badge><b>{name}</b></div><p className="break-all">{path}</p><div className="flex gap-2 items-center"><ShieldCheck className="size-4"/><code title={hash}>{shrinkHash(hash)}</code></div><p>{route.kind==='Proxy'?route.endpoint:route.kind} · {args.split('\n').filter(Boolean).length} arguments · {env.split('\n').filter(v=>v.includes('=')).length} variables</p><p className="text-muted-foreground">You’ll sign in inside the application after launching this profile.</p></div>}
  {error&&<Alert><AlertDescription>{error}</AlertDescription></Alert>}
  <DialogFooter><Button variant="ghost" disabled={busy} onClick={close}>Cancel</Button>{step>0&&<Button disabled={busy} variant="outline" onClick={()=>{setError('');setStep(step-1)}}><ArrowLeft data-icon="inline-start"/>Back</Button>}
  <Button disabled={busy||!path.trim()||!ready||(step>0&&locked&&!replace)} onClick={advance}>{busy&&<Spinner data-icon="inline-start"/>}{step===3?p?'Save changes':'Create profile':'Continue'}{step===3?<Check data-icon="inline-end"/>:<ArrowRight data-icon="inline-end"/>}</Button></DialogFooter>

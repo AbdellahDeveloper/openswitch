@@ -60,7 +60,18 @@ test('create, filter, launch, stop and remove while retaining files',async({page
  await expect(page.getByRole('dialog')).not.toContainText('sentinel')
  await button('Create profile').click()
  await expect(button('Start')).toBeEnabled()
- await page.screenshot({path:'.local/profiles.png'})
+ const inspector=page.getByRole('region',{name:'Selected profile'})
+ const toggle=button('Additional info')
+ await expect(toggle).toHaveAttribute('aria-expanded','false')
+ await expect(inspector.getByText('Application file')).not.toBeVisible()
+ expect((await inspector.boundingBox())!.width).toBeGreaterThan(350)
+ await expect(inspector.locator('img[data-app="Chrome"]')).toBeVisible()
+ await page.screenshot({path:'.local/profiles.png',animations:'disabled'})
+ await toggle.click()
+ await expect(toggle).toHaveAttribute('aria-expanded','true')
+ await expect(button('Check external IP')).toBeVisible()
+ await expect(inspector.getByText('Data folder')).toBeVisible()
+ await toggle.click()
  await page.getByLabel('Search profiles').fill('no match')
  await button('Clear filters').click()
  await button('Start').click()
@@ -85,6 +96,10 @@ test('six adapters and narrow screens',async({page})=>{
  await page.getByRole('button',{name:'Applications',exact:true}).click()
  await expect(page.getByRole('button',{name:'Add profile'})).toHaveCount(6)
  await expect(page.getByText('Google Chrome')).toBeVisible()
+ const logos=page.locator('img[data-app]')
+ await expect(logos).toHaveCount(6)
+ await expect.poll(()=>logos.evaluateAll(nodes=>nodes.filter(img=>(img as HTMLImageElement).naturalWidth>=64).length)).toBe(6)
+ await page.screenshot({path:'.local/applications.png',animations:'disabled'})
  expect(await page.evaluate(()=>document.body.scrollWidth)).toBe(890)
 })
 test('review proxy address, persist selection and refresh the approved file',async({page})=>{
@@ -189,4 +204,39 @@ test('network help, connection entry and review before changing engines',async({
  await expect(page.getByText('D:\\Network\\xray.exe')).toBeVisible()
  await button('Use bundled version').click()
  await expect(page.getByText('Bundled version 26.3.27')).toBeVisible()
+})
+
+test('long Windows paths wrap in expanded details at compact and desktop widths',async({page})=>{
+ await page.addInitScript(()=>{
+   localStorage.setItem('openswitch.theme','light')
+   const paths=['D:\\Apps\\OpenAI.Codex_'+'a'.repeat(140)+'\\ChatGPT.exe','D:\\Apps\\Claude.exe']
+   const profiles=['Codex','Claude'].map((app,index)=>({
+     name:index?'Private':'Work',app,id:String(index),status:'Stopped',hash:'F'.repeat(64),
+     executable:paths[index],route:{kind:'System'},path:'D:\\Profiles\\'+'b'.repeat(160),color:'#171717'
+   }))
+   Object.assign(window,{isTauri:true,__TAURI_INTERNALS__:{transformCallback:()=>1,
+    invoke:async(cmd:string,data:any)=>{
+     if(cmd==='desktop_info')return {version:'0.1.0',cpu:'x86_64',storage:'D:\\Profiles'}
+     if(cmd!=='api')return 1
+     if(data.action==='list')return {profiles}
+     if(data.action==='discover')return []
+     if(data.action==='inspect')return 'F'.repeat(64)
+    }
+   }})
+ })
+ await page.goto('/')
+ const panel=page.getByRole('region',{name:'Selected profile'})
+ await expect(panel.getByText('Work',{exact:true})).toBeVisible()
+ const more=panel.getByRole('button',{name:'Additional info'})
+ await more.click()
+ await expect(panel.getByText('Application file')).toBeVisible()
+ for(const width of [890,1000,1230]){
+   await page.setViewportSize({width,height:810})
+   await expect.poll(()=>panel.evaluate(e=>e.scrollWidth-e.clientWidth)).toBe(0)
+ }
+ await more.click()
+ await page.screenshot({path:'.local/profile-light.png',animations:'disabled'})
+ await page.getByText('Private',{exact:true}).click()
+ await expect(panel.getByText('Private')).toBeVisible()
+ await expect(more).toHaveAttribute('aria-expanded','false')
 })
