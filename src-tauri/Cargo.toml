@@ -27,3 +27,7 @@ incremental = false
 [profile.release]
 strip = true
 
+
+# Keep file approval responsive for large desktop binaries in development.
+[profile.dev.package."sha2:0.10.9"]
+opt-level = 3

@@ -508,15 +508,48 @@ fn erase_tree(path: &Path) -> Result<()> {
         }
         Ok(())
     }
-    validate(path)?;
-    if path.exists() {
-        fs::remove_dir_all(path).map_err(err)?
+    // A signalled job can still have pending Windows file teardown.
+    let deadline = Instant::now() + Duration::from_secs(8);
+    loop {
+        validate(path)?;
+        if !path.try_exists().map_err(err)? {
+            return Ok(());
+        }
+        match fs::remove_dir_all(path) {
+            Ok(()) => return Ok(()),
+            Err(e)
+                if matches!(e.raw_os_error(), Some(5 | 32 | 33 | 145))
+                    && Instant::now() < deadline =>
+            {
+                sleep(Duration::from_millis(150))
+            }
+            Err(e) => return Err(err(e)),
+        }
     }
-    Ok(())
 }
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn erase_waits_for_transient_sharing_violation() {
+        use std::os::windows::fs::OpenOptionsExt;
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("private");
+        fs::create_dir(&path).unwrap();
+        let file = fs::OpenOptions::new()
+            .write(true)
+            .create_new(true)
+            .share_mode(0)
+            .open(path.join("busy"))
+            .unwrap();
+        let releasing = std::thread::spawn(move || {
+            sleep(Duration::from_millis(550));
+            drop(file)
+        });
+        erase_tree(&path).unwrap();
+        releasing.join().unwrap();
+        assert!(!path.exists());
+    }
     #[test]
     fn quoting() {
         assert_eq!(quote("a b"), "\"a b\"");
