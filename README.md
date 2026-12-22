@@ -43,6 +43,16 @@ Give the source profile and one desktop Chrome profile the same name and network
 
 Chrome may store the URL in history. The operating system can expose command line arguments to tools with sufficient access. OpenSwitch does not write link text to the activity log. A successful handoff means Chrome accepted the request. It does not verify completion of a sign-in.
 
+## Usage monitoring
+
+After starting a Codex profile and signing in there, choose **Monitor usage**. Verify the local helper path and fingerprint before approving. OpenSwitch requests the remaining allowance every minute for that run. Disable monitoring in the profile inspector. A new run requires approval again. The tray period, displayed name length, sound and Do not disturb options are under **Settings**. Readings stay in memory. Claude usage has no live provider configured.
+
+To check the signed-out response using a detected Codex installation, run the following in the same PowerShell session after the development checks have set the build paths.
+
+```powershell
+cargo test --locked --manifest-path src-tauri/Cargo.toml -j1 --test usage -- --ignored
+```
+
 ## Git workflow
 
 Start a branch from main for each feature. Keep implementation and tests together. Run the full verification suite before merging with `git merge --no-ff`. No upstream repository is required.

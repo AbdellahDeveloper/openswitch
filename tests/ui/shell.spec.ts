@@ -1,18 +1,20 @@
 import {expect,test,type Page} from '@playwright/test'
 async function desktop(page:Page){
  await page.addInitScript(()=>{
- let profiles:any[]=[]
+ let profiles:any[]=[],readings=0
  Object.assign(window,{isTauri:true,__TAURI_INTERNALS__:{
  transformCallback:()=>1,invoke:async(cmd:string,data:any)=>{
  if(cmd==='desktop_info')return {version:'0.1.0',cpu:'x86_64',storage:'<b>test</b>'}
  if(cmd!=='api')return 1
  const {action,input}=data
  if(action==='list')return {profiles,revision:1}
- if(action==='discover')return [{app:'Chrome',path:'D:\\Foo\\Chrome.exe'}]
+ if(action==='discover')return [{app:'Chrome',path:'D:\\Foo\\Chrome.exe'},{app:'Codex',path:'D:\\Foo\\ChatGPT.exe'}]
+ if(action==='usage_review')return {hash:'D'.repeat(64),path:'D:\\Foo\\resources\\codex.exe'}
+ if(action==='usage_read')return {windows:[{bucket:'codex',secondary:false,used:readings++%2?4:40,minutes:300}]}
  if(action==='inspect')return 'C'.repeat(64)
  if(action==='environment')return ''
  if(action==='save'){const id=input.id??'abc';profiles=[{...input,id,browser:input.app==='Chrome'?id:null,revision:1,path:'D:\\test',created:1,status:'Stopped'}];return id}
- if(action==='launch'||action==='stop')profiles[0].status=action==='launch'?'Running':'Stopped'
+ if(action==='launch'||action==='stop'){profiles[0].status=action==='launch'?'Running':'Stopped';profiles[0].run=action==='launch'?'r1':undefined}
  if(action==='delete'){if(input.erase)throw new Error('unexpected data wipe');profiles=[]}
  if(action==='history')return [{id:'abc',action:'created',at:123456}]
  }
@@ -88,4 +90,38 @@ test('review proxy address, persist selection and refresh the approved file',asy
  await expect(page.getByText('Proxy',{exact:true})).toBeVisible()
  await button('Refresh').click()
  await expect(button('Start')).toBeEnabled()
+})
+test('approve the helper, show remaining limits, report a reset and disable monitoring',async({page})=>{
+ await desktop(page)
+ const button=(name:string)=>page.getByRole('button',{name,exact:true})
+ await button('New profile').click()
+ await page.getByLabel('Application',{exact:true}).click()
+ await page.getByRole('option',{name:'Codex',exact:true}).click()
+ await button('Continue').click()
+ await button('Continue').click()
+ await button('Continue').click()
+ await button('Create profile').click()
+ await button('Start').click()
+ await button('Monitor usage').click()
+ await expect(page.getByRole('dialog')).toContainText('codex.exe')
+ await button('Approve helper').click()
+ await expect(page.getByText('60%',{exact:true})).toBeVisible()
+ await button('Check usage').click()
+ await expect(page.getByText('96%',{exact:true})).toBeVisible()
+ await button('Dismiss').click()
+ await button('Disable').click()
+ await expect(button('Monitor usage')).toBeVisible()
+ await button('Settings').click()
+ await page.getByLabel('Do not disturb').check()
+ await expect(page.getByLabel('Do not disturb')).toBeChecked()
+ await button('Profiles').click()
+ await button('Monitor usage').click()
+ await button('Approve helper').click()
+ await expect(page.getByText('60%',{exact:true})).toBeVisible()
+ await button('Check usage').click()
+ await expect(page.getByText('96%',{exact:true})).toBeVisible()
+ await expect(button('Dismiss')).toHaveCount(0)
+ await page.reload()
+ await button('Settings').click()
+ await expect(page.getByLabel('Do not disturb')).toBeChecked()
 })

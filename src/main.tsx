@@ -20,6 +20,7 @@ import {Activity as Pulse,AppWindow,ArrowUpRight,Boxes,ChevronRight,ChevronsUpDo
 import {DropdownMenu,DropdownMenuTrigger,DropdownMenuGroup,DropdownMenuContent,DropdownMenuItem,DropdownMenuSeparator} from '@/components/ui/dropdown-menu'
 import {apps,appName,call,filterProfiles,reason,running,shrinkHash,type SystemInfo,type Profile,type Snapshot,type Installation,type Activity} from './api'
 import {RouteStatus,ConnectionsCard,useHealth} from './routes'
+import {useUsage,Usage,UsageSettings} from './usage'
 import {BrowserPair} from './browser'
 import {Editor} from './editor'
 import {cn} from '@/lib/utils'
@@ -41,6 +42,7 @@ function Desktop({info}:{info:SystemInfo}){
  const [chosen,select]=useState(''),[editing,editor]=useState<{existing?:Profile,initial?:Installation}>()
  const [confirm,ask]=useState<Confirmation>(),[erase,setErase]=useState(false)
  const [hashes,approve]=useState<Record<string,string>>({})
+ const monitor=useUsage(profiles)
  const health=useHealth(profiles)
  const [scan,rescan]=useState(0)
  const token=useRef(0)
@@ -60,7 +62,7 @@ function Desktop({info}:{info:SystemInfo}){
  useEffect(()=>{
  refresh()
  const loop=setInterval(()=>{if(document.visibilityState==='visible')load()},2500)
- const stop=listen<string>('tray-action',e=>{if(e.payload==='quit')ask({kind:'Quit'});if(e.payload==='profiles')navigate('Profiles')}).catch(()=>()=>{})
+ const stop=listen<string>('tray-action',e=>{if(e.payload==='quit')ask({kind:'Quit'});if(e.payload==='profiles')navigate('Profiles');if(e.payload==='usage-settings')navigate('Settings');if(e.payload.startsWith('profile-'))selectProfile(e.payload.slice(8));if(e.payload.startsWith('period-'))monitor.period(e.payload.slice(7) as 'five'|'week'|'both')}).catch(()=>()=>{})
  return ()=>{clearInterval(loop);stop.then(f=>f())}
  },[])
  const fingerprint=profiles.map(x=>x.hash+x.executable).join('|')
@@ -120,6 +122,7 @@ function Desktop({info}:{info:SystemInfo}){
  <div className="flex items-center justify-between gap-3"><div><h1 className="text-2xl font-semibold tracking-tight">{page}</h1><p className="mt-1 text-sm text-muted-foreground">{{Profiles:'Manage independent spaces for your desktop apps.',Overview:'A snapshot of this workspace.',Applications:'Detected installations and saved executables.',Compatibility:'Check approved files before launching.',Activity:'Recent events on this PC.',Settings:'Desktop preferences and local storage.'}[page]}</p></div>
  <div className="flex gap-2">{['Profiles','Applications'].includes(page)&&<Tooltip><TooltipTrigger asChild><Button size="icon-sm" aria-label="Refresh" variant="outline" onClick={()=>{approve({});rescan(v=>v+1);refresh();navigate(page)}}><RotateCw/></Button></TooltipTrigger><TooltipContent>Refresh applications and profiles</TooltipContent></Tooltip>}{['Profiles','Applications','Overview'].includes(page)&&newButton}</div></div>
  {error&&<Alert><AlertTitle>Action unavailable</AlertTitle><AlertDescription>{error}<Button size="sm" variant="link" onClick={refresh}>Retry</Button></AlertDescription></Alert>}
+ {monitor.notice}
  {busy&&<p role="status" className="flex items-center gap-2 text-sm"><Spinner/>Working on {busy}…</p>}
  {page==='Profiles'&&<>
  <div className="flex items-center gap-3"><div className="relative flex-1"><Search className="absolute left-3 top-2.5 size-4 text-muted-foreground"/><Input className="pl-9" aria-label="Search profiles" placeholder="Search profiles or applications…" value={query} onChange={e=>search(e.target.value)}/></div>
@@ -136,7 +139,7 @@ function Desktop({info}:{info:SystemInfo}){
  {run(x)}{rowMenu(x)}</div>)}</div></div>
  })}</div>
  <Card className="min-w-0"><CardHeader><div className="flex items-center gap-2"><span style={{backgroundColor:p.color}} className="size-2.5 shrink-0 rounded-full"/><CardTitle className="truncate">{p.name}</CardTitle></div><CardDescription>{appName[p.app]} · {p.status}</CardDescription></CardHeader>
- <CardContent className="flex flex-col gap-4"><Separator/>{metadata('Network',p.route.kind)}<RouteStatus key={p.id+p.revision+(p.run??'')} p={p} health={health[p.id]}/><BrowserPair key={p.id+p.run} profile={p} profiles={profiles} select={selectProfile}/>{metadata('Application file',p.executable)}{metadata(status(p),shrinkHash(p.hash))}{metadata('Data folder',p.path)}
+ <CardContent className="flex flex-col gap-4"><Separator/>{metadata('Network',p.route.kind)}<RouteStatus key={p.id+p.revision+(p.run??'')} p={p} health={health[p.id]}/><Usage key={p.id+(p.run??'')} p={p} m={monitor}/><BrowserPair key={p.id+p.run} profile={p} profiles={profiles} select={selectProfile}/>{metadata('Application file',p.executable)}{metadata(status(p),shrinkHash(p.hash))}{metadata('Data folder',p.path)}
  {status(p)==='Changed'&&<Alert><AlertDescription>The file changed. Review it in Edit profile.</AlertDescription></Alert>}
  </CardContent><CardFooter className="flex-wrap gap-2"><Button variant="outline" size="sm" disabled={p.status!=='Stopped'} onClick={()=>editor({existing:p})}><Pencil data-icon="inline-start"/>Edit</Button><Button size="sm" variant="outline" onClick={()=>perform('folder',p)}><Folder data-icon="inline-start"/>Folder</Button>{rowMenu(p)}</CardFooter></Card>
  </div>}
@@ -151,7 +154,7 @@ function Desktop({info}:{info:SystemInfo}){
  })}</div>}
  {page==='Compatibility'&&<div className="flex flex-col divide-y rounded-xl border">{!profiles.length&&<Empty>No saved executables</Empty>}{profiles.map(x=><div className="flex items-center gap-3 p-4" key={x.id}><div className="min-w-0 flex-1">{metadata(x.name+' · '+appName[x.app],x.executable)}</div><Badge variant="outline">{status(x)}</Badge><Button size="sm" variant="outline" disabled={x.status!=='Stopped'} onClick={()=>editor({existing:x})}>Review</Button></div>)}</div>}
  {page==='Activity'&&<><Input placeholder="Filter by name or event…" value={query} onChange={e=>search(e.target.value)}/><div className="divide-y rounded-xl border">{!history.length&&<Empty>No activity yet</Empty>}{history.map((v,i)=>{const label=(profiles.find(x=>x.id===v.id)?.name??v.id.slice(0,8))+' · '+v.action;return label.toLowerCase().includes(query.toLowerCase())?<div className="flex justify-between gap-4 px-5 py-3 text-sm" key={i}>{label}<span className="text-muted-foreground">{new Date(v.at*1000).toLocaleString()}</span></div>:null})}</div></>}
- {page==='Settings'&&<><Card><CardHeader><CardTitle>System tray</CardTitle><CardDescription>Closing the window keeps your profiles running. Quitting stops managed apps and their child processes.</CardDescription></CardHeader><CardFooter className="gap-3"><Button variant="outline" onClick={()=>perform('hide')}>Hide to tray</Button><Button variant="outline" onClick={()=>ask({kind:'Quit'})}><Power data-icon="inline-start"/>Quit OpenSwitch</Button></CardFooter></Card><ConnectionsCard/><About info={info}/></>}
+ {page==='Settings'&&<><Card><CardHeader><CardTitle>System tray</CardTitle><CardDescription>Closing the window keeps your profiles running. Quitting stops managed apps and their child processes.</CardDescription></CardHeader><CardFooter className="gap-3"><Button variant="outline" onClick={()=>perform('hide')}>Hide to tray</Button><Button variant="outline" onClick={()=>ask({kind:'Quit'})}><Power data-icon="inline-start"/>Quit OpenSwitch</Button></CardFooter></Card><UsageSettings m={monitor}/><ConnectionsCard/><About info={info}/></>}
  </div></div></main>
  {editing&&<Editor {...editing} installed={installed} close={()=>editor(undefined)} saved={id=>{editor(undefined);selectProfile(id);approve({});rescan(v=>v+1);load();toast.success('Profile saved')}}/>}
  {confirm&&<Dialog open onOpenChange={()=>ask(undefined)}><DialogContent><DialogHeader><DialogTitle>{confirm.kind} {confirm.p?.name??'OpenSwitch'}?</DialogTitle><DialogDescription>{confirm.kind==='Quit'?'All managed profiles will be stopped.':confirm.kind==='Delete'?'The profile will be removed. Its data folder is kept by default.':'This will stop the profile and its child processes.'} Save any unsaved work first.</DialogDescription></DialogHeader>
