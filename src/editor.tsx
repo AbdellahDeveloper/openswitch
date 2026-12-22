@@ -12,6 +12,8 @@ import {Spinner} from '@/components/ui/spinner'
 import {Badge} from '@/components/ui/badge'
 import {apps,appName,call,reason,shrinkHash,type Kind,type Profile,type Installation} from './api'
 
+import {RouteFields} from './routes'
+import type {Route} from './api'
 const steps=['Application','Profile details','Network','Review']
 type Props={existing?:Profile,initial?:Installation,installed:Installation[],close:()=>void,saved:(id:string)=>void}
 export function Editor({existing:p,initial,installed,close,saved}:Props){
@@ -24,6 +26,7 @@ export function Editor({existing:p,initial,installed,close,saved}:Props){
  const [args,setArgs]=useState(p?.arguments.join('\n')??''),[env,setEnv]=useState('')
  const [locked,setLocked]=useState(false),[replace,setReplace]=useState(false),[ready,setReady]=useState(!p)
  const [reveal,setReveal]=useState(false)
+ const [route,setRoute]=useState<Route>(p?.route??{kind:'System'})
  const file=useRef<HTMLInputElement>(null)
  const choices=installed.filter(item=>item.app===app)
  useEffect(()=>{if(p){let live=true;call<string>('environment',{id:p.id}).then(v=>{if(live)setEnv(v)}).catch(()=>{if(live)setLocked(true)}).finally(()=>{if(live)setReady(true)});return ()=>{live=false}}},[p?.id])
@@ -39,7 +42,7 @@ export function Editor({existing:p,initial,installed,close,saved}:Props){
  }
  if(step===1&&(!name.trim()||name.trim().length>60||/[\x00-\x1F]/.test(name)))throw Error('Enter a profile name of 1 to 60 characters.')
  if(step===3){
- const id=await call<string>('save',{id:p?.id??null,revision:p?.revision??0,app,name,color,executable:path,hash,arguments:args.split(/\r?\n/).filter(Boolean),environment:env,replaceUnreadable:replace,route:p?.route??{kind:'System'}})
+ const id=await call<string>('save',{id:p?.id??null,revision:p?.revision??0,app,name,color,executable:path,hash,arguments:args.split(/\r?\n/).filter(Boolean),environment:env,replaceUnreadable:replace,route})
  saved(id);return
  }
  setStep(step+1)
@@ -66,8 +69,8 @@ export function Editor({existing:p,initial,installed,close,saved}:Props){
  <Button size="sm" variant="outline" onClick={()=>file.current?.click()}><FileUp data-icon="inline-start"/>Import .env</Button></div>
  <input ref={file} type="file" hidden onChange={async e=>{const f=e.target.files?.[0];if(!f)return;if(f.size>262144)return setError('File exceeds 256 KiB');setEnv(await f.text());setError('')}}/>
  </Field></FieldGroup>}
- {step===2&&<FieldGroup><Field><FieldLabel>Network route</FieldLabel><Select value="system"><SelectTrigger className="w-full"><SelectValue/></SelectTrigger><SelectContent><SelectGroup><SelectItem value="system">System default</SelectItem></SelectGroup></SelectContent></Select><FieldDescription>Uses the normal Windows network settings. Profile folders keep application data separate, but do not isolate system traffic.</FieldDescription></Field></FieldGroup>}
- {step===3&&<div className="flex flex-col gap-4 text-sm"><div className="flex gap-2 items-center"><Badge>{appName[app]}</Badge><b>{name}</b></div><p className="break-all">{path}</p><div className="flex gap-2 items-center"><ShieldCheck className="size-4"/><code title={hash}>{shrinkHash(hash)}</code></div><p>System default · {args.split('\n').filter(Boolean).length} arguments · {env.split('\n').filter(v=>v.includes('=')).length} variables</p><p className="text-muted-foreground">You’ll sign in inside the application after launching this profile.</p></div>}
+ {step===2&&<RouteFields route={route} set={setRoute}/>}
+ {step===3&&<div className="flex flex-col gap-4 text-sm"><div className="flex gap-2 items-center"><Badge>{appName[app]}</Badge><b>{name}</b></div><p className="break-all">{path}</p><div className="flex gap-2 items-center"><ShieldCheck className="size-4"/><code title={hash}>{shrinkHash(hash)}</code></div><p>{route.kind==='Proxy'?route.endpoint:route.kind} · {args.split('\n').filter(Boolean).length} arguments · {env.split('\n').filter(v=>v.includes('=')).length} variables</p><p className="text-muted-foreground">You’ll sign in inside the application after launching this profile.</p></div>}
  {error&&<Alert><AlertDescription>{error}</AlertDescription></Alert>}
  <DialogFooter><Button variant="ghost" disabled={busy} onClick={close}>Cancel</Button>{step>0&&<Button disabled={busy} variant="outline" onClick={()=>{setError('');setStep(step-1)}}><ArrowLeft data-icon="inline-start"/>Back</Button>}
  <Button disabled={busy||!path.trim()||!ready||(step>0&&locked&&!replace)} onClick={advance}>{busy&&<Spinner data-icon="inline-start"/>}{step===3?p?'Save changes':'Create profile':'Continue'}{step===3?<Check data-icon="inline-end"/>:<ArrowRight data-icon="inline-end"/>}</Button></DialogFooter>

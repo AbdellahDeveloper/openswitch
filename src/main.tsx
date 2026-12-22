@@ -19,6 +19,7 @@ import {Separator} from '@/components/ui/separator'
 import {Activity as Pulse,AppWindow,ArrowUpRight,Boxes,ChevronRight,ChevronsUpDown,Copy,FileCog,Folder,Globe,History,Layers,LayoutDashboard,ListFilter,Monitor,MoreHorizontal,PanelLeft,Pencil,Play,Plus,Power,RotateCw,Search,Settings,ShieldCheck,Square,Trash2,UserRound} from 'lucide-react'
 import {DropdownMenu,DropdownMenuTrigger,DropdownMenuGroup,DropdownMenuContent,DropdownMenuItem,DropdownMenuSeparator} from '@/components/ui/dropdown-menu'
 import {apps,appName,call,filterProfiles,reason,running,shrinkHash,type SystemInfo,type Profile,type Snapshot,type Installation,type Activity} from './api'
+import {RouteStatus,ConnectionsCard,useHealth} from './routes'
 import {Editor} from './editor'
 import {cn} from '@/lib/utils'
 import './styles.css'
@@ -39,6 +40,8 @@ function Desktop({info}:{info:SystemInfo}){
  const [chosen,select]=useState(''),[editing,editor]=useState<{existing?:Profile,initial?:Installation}>()
  const [confirm,ask]=useState<Confirmation>(),[erase,setErase]=useState(false)
  const [hashes,approve]=useState<Record<string,string>>({})
+ const health=useHealth(profiles)
+ const [scan,rescan]=useState(0)
  const token=useRef(0)
  const rows=filterProfiles(profiles,query,filter)
  const p=rows.find(x=>x.id===chosen)??rows[0]
@@ -71,7 +74,7 @@ function Desktop({info}:{info:SystemInfo}){
  }})()
  }
  return ()=>{live=false}
- },[page,fingerprint])
+ },[page,fingerprint,scan])
  const status=(x:Profile)=>x.missing?'Missing':!hashes[x.executable]?'Checking':hashes[x.executable]==='unavailable'?'Unavailable':hashes[x.executable]===x.hash?'Approved':'Changed'
  const selectProfile=(id:string)=>{select(id);search('');setFilter('all');navigate('Profiles')}
  async function perform(action:string,x?:Profile,clean=false){
@@ -114,7 +117,7 @@ function Desktop({info}:{info:SystemInfo}){
  <header className="flex h-14 shrink-0 items-center gap-3 border-b px-5 text-sm"><Button size="icon-sm" aria-label="Toggle sidebar" variant="ghost" onClick={()=>collapse(!collapsed)}><PanelLeft/></Button><Separator orientation="vertical" className="max-h-4"/><span className="text-muted-foreground">Workspace</span><ChevronRight className="size-3.5 text-muted-foreground"/>{page}<div className="ml-auto flex items-center gap-3 text-xs text-muted-foreground"><Monitor className="size-3.5"/>This PC</div></header>
  <div className="min-h-0 flex-1 overflow-y-auto"><div className="mx-auto flex max-w-[1400px] flex-col gap-6 p-7 xl:p-9">
  <div className="flex items-center justify-between gap-3"><div><h1 className="text-2xl font-semibold tracking-tight">{page}</h1><p className="mt-1 text-sm text-muted-foreground">{{Profiles:'Manage independent spaces for your desktop apps.',Overview:'A snapshot of this workspace.',Applications:'Detected installations and saved executables.',Compatibility:'Check approved files before launching.',Activity:'Recent events on this PC.',Settings:'Desktop preferences and local storage.'}[page]}</p></div>
- <div className="flex gap-2">{['Profiles','Applications'].includes(page)&&<Tooltip><TooltipTrigger asChild><Button size="icon-sm" aria-label="Refresh" variant="outline" onClick={()=>{approve({});refresh();navigate(page)}}><RotateCw/></Button></TooltipTrigger><TooltipContent>Refresh applications and profiles</TooltipContent></Tooltip>}{['Profiles','Applications','Overview'].includes(page)&&newButton}</div></div>
+ <div className="flex gap-2">{['Profiles','Applications'].includes(page)&&<Tooltip><TooltipTrigger asChild><Button size="icon-sm" aria-label="Refresh" variant="outline" onClick={()=>{approve({});rescan(v=>v+1);refresh();navigate(page)}}><RotateCw/></Button></TooltipTrigger><TooltipContent>Refresh applications and profiles</TooltipContent></Tooltip>}{['Profiles','Applications','Overview'].includes(page)&&newButton}</div></div>
  {error&&<Alert><AlertTitle>Action unavailable</AlertTitle><AlertDescription>{error}<Button size="sm" variant="link" onClick={refresh}>Retry</Button></AlertDescription></Alert>}
  {busy&&<p role="status" className="flex items-center gap-2 text-sm"><Spinner/>Working on {busy}…</p>}
  {page==='Profiles'&&<>
@@ -132,7 +135,7 @@ function Desktop({info}:{info:SystemInfo}){
  {run(x)}{rowMenu(x)}</div>)}</div></div>
  })}</div>
  <Card className="min-w-0"><CardHeader><div className="flex items-center gap-2"><span style={{backgroundColor:p.color}} className="size-2.5 shrink-0 rounded-full"/><CardTitle className="truncate">{p.name}</CardTitle></div><CardDescription>{appName[p.app]} · {p.status}</CardDescription></CardHeader>
- <CardContent className="flex flex-col gap-4"><Separator/>{metadata('Network',p.route.kind)}{metadata('Application file',p.executable)}{metadata(status(p),shrinkHash(p.hash))}{metadata('Data folder',p.path)}
+ <CardContent className="flex flex-col gap-4"><Separator/>{metadata('Network',p.route.kind)}<RouteStatus key={p.id+p.revision+(p.run??'')} p={p} health={health[p.id]}/>{metadata('Application file',p.executable)}{metadata(status(p),shrinkHash(p.hash))}{metadata('Data folder',p.path)}
  {status(p)==='Changed'&&<Alert><AlertDescription>The file changed. Review it in Edit profile.</AlertDescription></Alert>}
  </CardContent><CardFooter className="flex-wrap gap-2"><Button variant="outline" size="sm" disabled={p.status!=='Stopped'} onClick={()=>editor({existing:p})}><Pencil data-icon="inline-start"/>Edit</Button><Button size="sm" variant="outline" onClick={()=>perform('folder',p)}><Folder data-icon="inline-start"/>Folder</Button>{rowMenu(p)}</CardFooter></Card>
  </div>}
@@ -147,9 +150,9 @@ function Desktop({info}:{info:SystemInfo}){
  })}</div>}
  {page==='Compatibility'&&<div className="flex flex-col divide-y rounded-xl border">{!profiles.length&&<Empty>No saved executables</Empty>}{profiles.map(x=><div className="flex items-center gap-3 p-4" key={x.id}><div className="min-w-0 flex-1">{metadata(x.name+' · '+appName[x.app],x.executable)}</div><Badge variant="outline">{status(x)}</Badge><Button size="sm" variant="outline" disabled={x.status!=='Stopped'} onClick={()=>editor({existing:x})}>Review</Button></div>)}</div>}
  {page==='Activity'&&<><Input placeholder="Filter by name or event…" value={query} onChange={e=>search(e.target.value)}/><div className="divide-y rounded-xl border">{!history.length&&<Empty>No activity yet</Empty>}{history.map((v,i)=>{const label=(profiles.find(x=>x.id===v.id)?.name??v.id.slice(0,8))+' · '+v.action;return label.toLowerCase().includes(query.toLowerCase())?<div className="flex justify-between gap-4 px-5 py-3 text-sm" key={i}>{label}<span className="text-muted-foreground">{new Date(v.at*1000).toLocaleString()}</span></div>:null})}</div></>}
- {page==='Settings'&&<><Card><CardHeader><CardTitle>System tray</CardTitle><CardDescription>Closing the window keeps your profiles running. Quitting stops managed apps and their child processes.</CardDescription></CardHeader><CardFooter className="gap-3"><Button variant="outline" onClick={()=>perform('hide')}>Hide to tray</Button><Button variant="outline" onClick={()=>ask({kind:'Quit'})}><Power data-icon="inline-start"/>Quit OpenSwitch</Button></CardFooter></Card><About info={info}/></>}
+ {page==='Settings'&&<><Card><CardHeader><CardTitle>System tray</CardTitle><CardDescription>Closing the window keeps your profiles running. Quitting stops managed apps and their child processes.</CardDescription></CardHeader><CardFooter className="gap-3"><Button variant="outline" onClick={()=>perform('hide')}>Hide to tray</Button><Button variant="outline" onClick={()=>ask({kind:'Quit'})}><Power data-icon="inline-start"/>Quit OpenSwitch</Button></CardFooter></Card><ConnectionsCard/><About info={info}/></>}
  </div></div></main>
- {editing&&<Editor {...editing} installed={installed} close={()=>editor(undefined)} saved={id=>{editor(undefined);selectProfile(id);approve({});load();toast.success('Profile saved')}}/>}
+ {editing&&<Editor {...editing} installed={installed} close={()=>editor(undefined)} saved={id=>{editor(undefined);selectProfile(id);approve({});rescan(v=>v+1);load();toast.success('Profile saved')}}/>}
  {confirm&&<Dialog open onOpenChange={()=>ask(undefined)}><DialogContent><DialogHeader><DialogTitle>{confirm.kind} {confirm.p?.name??'OpenSwitch'}?</DialogTitle><DialogDescription>{confirm.kind==='Quit'?'All managed profiles will be stopped.':confirm.kind==='Delete'?'The profile will be removed. Its data folder is kept by default.':'This will stop the profile and its child processes.'} Save any unsaved work first.</DialogDescription></DialogHeader>
  {confirm.kind==='Delete'&&<label className="flex items-center gap-2 text-sm"><Checkbox checked={erase} onCheckedChange={v=>setErase(v===true)}/>Permanently delete the data folder</label>}
  <DialogFooter><Button variant="outline" onClick={()=>ask(undefined)}>Cancel</Button><Button onClick={()=>{ask(undefined);perform(confirm.kind.toLowerCase(),confirm.p,erase)}}>{confirm.kind}</Button></DialogFooter></DialogContent></Dialog>}
