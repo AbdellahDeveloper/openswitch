@@ -36,7 +36,13 @@ impl Desktop {
             "list" => {
                 let mut items = vec![];
                 for p in &s.catalog.profiles {
-                    let status = match rt.status(s, p.id) {
+                    let receipt = rt.status(s, p.id);
+                    let generation = receipt
+                        .as_ref()
+                        .ok()
+                        .and_then(|r| r.as_ref())
+                        .map(|r| r.run);
+                    let status = match receipt {
                         Ok(Some(r)) if r.manager == std::process::id() => "Running",
                         Ok(Some(_)) => "Restored",
                         Ok(None) => "Stopped",
@@ -45,11 +51,75 @@ impl Desktop {
                     let mut row = serde_json::to_value(p).map_err(err)?;
                     row.as_object_mut().unwrap().remove("encryptedEnv");
                     row["status"] = json!(status);
+                    row["run"] = json!(generation);
                     row["path"] = json!(s.path(p.id));
                     row["missing"] = json!(!p.executable.is_file());
                     items.push(row)
                 }
                 Ok(json!({"profiles":items,"revision":s.catalog.revision}))
+            }
+            "connections" => Ok(
+                json!({"items":s.catalog.connections.iter().map(|c|json!({"id":c.id,"name":c.name})).collect::<Vec<_>>(),"custom":s.catalog.xray.as_ref().map(|v|v.0.clone())}),
+            ),
+            "read_connection" => Ok(json!(openswitch::network::link(s, id()?)?)),
+            "test_connection" => Ok(json!(openswitch::network::test(
+                s,
+                &Route::Vless { connection: id()? }
+            )?)),
+            "test_route" => {
+                let id = id()?;
+                let route = &s.catalog.profile(id)?.route;
+                if let Some(r) = rt.status(s, id)? {
+                    if let Some((pid, port)) = r.sidecar {
+                        if !openswitch::network::owns(pid, port)? {
+                            return Err("Restart required".into());
+                        }
+                        return Ok(json!(openswitch::network::probe(Some(&format!(
+                            "socks5://127.0.0.1:{port}"
+                        )))?));
+                    }
+                }
+                Ok(json!(openswitch::network::test(s, route)?))
+            }
+            "connection" | "remove_connection" | "xray" => {
+                for p in &s.catalog.profiles {
+                    rt.require_stopped(s, p.id)?
+                }
+                let mut c = s.catalog.clone();
+                if action == "xray" {
+                    c.xray = if let Some(path) = input["path"].as_str() {
+                        let h = input["hash"].as_str().ok_or("Review the executable")?;
+                        approved(Path::new(path), h)?;
+                        Some((path.into(), h.into()))
+                    } else {
+                        None
+                    };
+                } else if action == "remove_connection" {
+                    let key = id()?;
+                    c.connections.retain(|x| x.id != key);
+                } else {
+                    let key = if input["id"].is_null() {
+                        Uuid::new_v4()
+                    } else {
+                        id()?
+                    };
+                    let name = input["name"]
+                        .as_str()
+                        .ok_or("Missing name")?
+                        .trim()
+                        .to_string();
+                    let raw = input["link"].as_str().ok_or("Missing link")?;
+                    openswitch::network::config(raw, 1234)?;
+                    let secret = seal(raw, &format!("link/{key}"))?;
+                    c.connections.retain(|x| x.id != key);
+                    c.connections.push(Connection {
+                        id: key,
+                        name,
+                        secret,
+                    })
+                }
+                s.commit(c)?;
+                Ok(Value::Null)
             }
             "save" => {
                 let draft: Draft = serde_json::from_value(input).map_err(err)?;
@@ -61,9 +131,7 @@ impl Desktop {
             "environment" => Ok(json!(s.catalog.profile(id()?)?.env()?)),
             "launch" => {
                 let id = id()?;
-                if s.catalog.profile(id)?.route != Route::System {
-                    return Err("A verified route is required".into());
-                }
+
                 let host = std::env::current_exe().map_err(err)?;
                 rt.start(s, id, &host)?;
                 Ok(Value::Null)
@@ -147,6 +215,23 @@ pub async fn api(
     let result = tauri::async_runtime::spawn_blocking(move || -> Result<Value> {
         match action.as_str() {
             "discover" => Ok(json!(discover())),
+ "health"=>{
+ let id:Uuid=serde_json::from_value(input["id"].clone()).map_err(err)?;
+ let r={
+ let mut d=state.try_lock().map_err(|_|"Busy")?;
+ let Desktop{store,runs}=&mut *d;
+ runs.status(store.as_ref().ok_or("Unavailable")?,id)?.ok_or("Stopped")?
+ };
+ let(pid,port)=r.sidecar.ok_or("Not a managed route")?;
+ let side=openswitch::runtime::Job::open(r.run,"xray")?;
+ let app=openswitch::runtime::Job::open(r.run,"app")?.ok_or("Stopped")?;
+ let live=||side.as_ref().is_some_and(|job|job.contains(pid))&&openswitch::network::owns(pid,port).unwrap_or(false);
+ if !live(){return Ok(json!({"run":r.run,"state":"Restart required"}))}
+ let observed=openswitch::network::observed(&app,pid,port).ok();
+ let ip=openswitch::network::probe(Some(&format!("socks5://127.0.0.1:{port}"))).ok();
+ if !live(){return Ok(json!({"run":r.run,"state":"Restart required"}))}
+ Ok(json!({"run":r.run,"state":if ip.is_some(){"Available"}else{"Unavailable"},"ip":ip,"observed":observed}))
+ },
             "pick" => Ok(json!(picker())),
             "inspect" => {
                 let path = Path::new(input["path"].as_str().ok_or("Missing path")?);
