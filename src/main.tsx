@@ -76,6 +76,7 @@ function Desktop({info}:{info:SystemInfo}){
  const [page,navigate]=useState<Page>('Profiles'),[collapsed,collapse]=useState(false)
  const [profiles,setProfiles]=useState<Profile[]>([]),[installed,setInstalled]=useState<Installation[]>([])
  const [history,setHistory]=useState<Activity[]>([]),[query,search]=useState(''),[filter,setFilter]=useState('all')
+ const [profileError,setProfileError]=useState('')
  const [error,fail]=useState(''),[busy,work]=useState(''),[ready,setReady]=useState(false)
  const [expanded,expand]=useState('')
  const [chosen,select]=useState(''),[editing,editor]=useState<{existing?:Profile,initial?:Installation}>()
@@ -92,7 +93,7 @@ function Desktop({info}:{info:SystemInfo}){
  async function load(){
  const seq=++token.current
  try{const s=await call<Snapshot>('list')
- if(seq===token.current){setProfiles(s.profiles);setReady(true)}}catch(e){if(seq===token.current)fail(reason(e))}
+ if(seq===token.current){setProfiles(s.profiles);setReady(true);setProfileError('')}}catch(e){if(seq===token.current)setProfileError(reason(e))}
  }
  async function refresh(){
  fail('');await load()
@@ -160,10 +161,10 @@ function Desktop({info}:{info:SystemInfo}){
  <div key={page} className="min-h-0 flex-1 overflow-y-auto"><div className="mx-auto flex max-w-[1400px] flex-col gap-6 p-7 xl:p-9">
  <div className="flex items-center justify-between gap-3"><div><h1 className="text-2xl font-semibold tracking-tight">{page}</h1><p className="mt-1 text-sm text-muted-foreground">{{Profiles:'Manage independent spaces for your desktop apps.',Overview:'A snapshot of this workspace.',Applications:'Detected installations and saved executables.',Compatibility:'Check approved files before launching.',Activity:'Recent events on this PC.',Settings:'Appearance, notifications and network preferences.'}[page]}</p></div>
  <div className="flex gap-2">{['Profiles','Applications'].includes(page)&&<Tooltip><TooltipTrigger asChild><Button size="icon-sm" aria-label="Refresh" variant="outline" onClick={()=>{approve({});rescan(v=>v+1);refresh();navigate(page)}}><RotateCw/></Button></TooltipTrigger><TooltipContent>Refresh applications and profiles</TooltipContent></Tooltip>}{['Profiles','Applications','Overview'].includes(page)&&newButton}</div></div>
- {error&&<Alert><AlertTitle>Action unavailable</AlertTitle><AlertDescription>{error}<Button size="sm" variant="link" onClick={refresh}>Retry</Button></AlertDescription></Alert>}
+ {(profileError||error)&&<Alert><AlertTitle>{profileError?'Cannot open profiles':'Action unavailable'}</AlertTitle><AlertDescription>{profileError||error}<Button size="sm" variant="link" onClick={refresh}>Retry</Button></AlertDescription></Alert>}
  {monitor.notice}
  {busy&&<p role="status" className="flex items-center gap-2 text-sm"><Spinner/>Working on {busy}…</p>}
- {page==='Profiles'&&<>
+ {page==='Profiles'&&(ready||!profileError)&&<>
  <div className="flex items-center gap-3"><div className="relative flex-1"><Search className="absolute left-3 top-2.5 size-4 text-muted-foreground"/><Input className="pl-9" aria-label="Search profiles" placeholder="Search profiles or applications…" value={query} onChange={e=>search(e.target.value)}/></div>
  <Select value={filter} onValueChange={setFilter}><SelectTrigger aria-label="Filter by status"><ListFilter/><SelectValue/></SelectTrigger><SelectContent><SelectGroup>{['all','running','Stopped','Unknown'].map(v=><SelectItem key={v} value={v}>{v==='all'?'All statuses':v==='running'?'Running':v}</SelectItem>)}</SelectGroup></SelectContent></Select></div>
  {!ready&&!error?<Spinner/>:!p?<Empty className="min-h-[365px] border border-dashed"><EmptyHeader>

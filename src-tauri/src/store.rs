@@ -11,7 +11,7 @@ use std::{
 };
 use uuid::Uuid;
 use windows_sys::Win32::{
-    Foundation::LocalFree,
+    Foundation::{LocalFree, ERROR_LOCK_VIOLATION, ERROR_SHARING_VIOLATION},
     Security::Cryptography::{
         CryptProtectData, CryptUnprotectData, CRYPTPROTECT_UI_FORBIDDEN, CRYPT_INTEGER_BLOB,
     },
@@ -391,7 +391,11 @@ impl Store {
             .write(true)
             .share_mode(0)
             .open(lock)
-            .map_err(|_| "Store is locked or unavailable".to_owned())?;
+            .map_err(|error| match error.raw_os_error().map(|code|code as u32) {
+                Some(ERROR_SHARING_VIOLATION | ERROR_LOCK_VIOLATION) =>
+                    "Another copy of OpenSwitch is using these profiles. Open it from the system tray, or quit it and retry here. Quitting stops its running profiles.".to_owned(),
+                _ => format!("Cannot open the profiles folder {}. Check that you have write access. ({error})",root.display()),
+            })?;
         let path = root.join("catalog.json");
         let catalog: Catalog = if path.try_exists().map_err(err)? {
             serde_json::from_slice(&read_limited(&path, 4194304)?).map_err(err)?

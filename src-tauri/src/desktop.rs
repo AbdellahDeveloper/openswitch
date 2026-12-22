@@ -57,6 +57,10 @@ impl Desktop {
         });
     }
     pub fn handle(&mut self, action: &str, input: Value) -> Result<Value> {
+        // A second window that never acquired the catalog has no runs to stop.
+        if action == "quit" && self.store.is_none() {
+            return Ok(Value::Null);
+        }
         let root = openswitch::store_root()?;
         if self.store.is_none() {
             self.store = Some(Store::open(root)?)
@@ -447,4 +451,16 @@ pub fn tray(app: &tauri::App) -> tauri::Result<()> {
     })
     .build(app)?;
     Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn quit_without_owning_the_catalog_does_not_open_it() {
+        let mut manager = Desktop::default();
+        assert_eq!(manager.handle("quit", Value::Null), Ok(Value::Null));
+        assert!(manager.store.is_none());
+    }
 }

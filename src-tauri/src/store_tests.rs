@@ -31,7 +31,9 @@ fn fixture() -> (TempDir, Store, Draft) {
 fn exclusive_store_and_persistence() {
     let (_tmp, mut s, d) = fixture();
     let root = s.root.clone();
-    assert!(Store::open(root.clone()).is_err());
+    let message = Store::open(root.clone()).err().unwrap();
+    assert!(message.contains("Another copy of OpenSwitch"));
+    assert!(message.contains("system tray"));
     let id = s.save(d).unwrap();
     drop(s);
     let text = fs::read_to_string(root.join("catalog.json")).unwrap();
@@ -56,7 +58,8 @@ fn rejects_broken_catalog_without_rewriting() {
         vec![0; 4194305],
     ] {
         fs::write(&p, &data).unwrap();
-        assert!(Store::open(root.clone()).is_err());
+        let message = Store::open(root.clone()).err().unwrap();
+        assert!(!message.contains("Another copy of OpenSwitch"));
         assert_eq!(fs::read(&p).unwrap(), data);
     }
 }

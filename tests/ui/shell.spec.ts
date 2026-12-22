@@ -1,6 +1,6 @@
 import {expect,test,type Page} from '@playwright/test'
-async function desktop(page:Page){
- await page.addInitScript(()=>{
+async function desktop(page:Page,locked=false){
+ await page.addInitScript(locked=>{
  let profiles:any[]=[],readings=0,custom:string|undefined
  Object.assign(window,{isTauri:true,__TAURI_INTERNALS__:{
  transformCallback:()=>1,invoke:async(cmd:string,data:any)=>{
@@ -11,6 +11,7 @@ async function desktop(page:Page){
  if(action==='connections')return {items:[],custom}
  if(action==='pick')return 'D:\\Network\\xray.exe'
  if(action==='xray'){custom=input.path;return}
+ if(action==='list'&&locked&&!(window as any).released)throw 'Another copy of OpenSwitch is using these profiles. Open it from the system tray.'
  if(action==='list')return {profiles,revision:1}
  if(action==='discover')return [{app:'Chrome',path:'D:\\Foo\\Chrome.exe'},{app:'Codex',path:'D:\\Foo\\ChatGPT.exe'}]
  if(action==='usage_review')return {hash:'D'.repeat(64),path:'D:\\Foo\\resources\\codex.exe'}
@@ -23,7 +24,7 @@ async function desktop(page:Page){
  if(action==='history')return [{id:'abc',action:'created',at:123456}]
  }
  }})
- })
+ },locked)
  await page.goto('/')
 }
 test('declines access without desktop IPC',async({page})=>{
@@ -239,4 +240,15 @@ test('long Windows paths wrap in expanded details at compact and desktop widths'
  await page.getByText('Private',{exact:true}).click()
  await expect(panel.getByText('Private')).toBeVisible()
  await expect(more).toHaveAttribute('aria-expanded','false')
+})
+
+test('a busy store does not look empty and the warning clears on recovery',async({page})=>{
+ await desktop(page,true)
+ await expect(page.getByRole('alert')).toContainText('system tray')
+ await expect(page.getByText('Create your first profile')).toHaveCount(0)
+ await expect(page.getByRole('button',{name:'New profile'})).toBeDisabled()
+ await page.evaluate(()=>{(window as any).released=true})
+ await expect(page.getByText('Create your first profile')).toBeVisible({timeout:8000})
+ await expect(page.getByText('Cannot open profiles')).toHaveCount(0)
+ await expect(page.getByRole('button',{name:'New profile'})).toBeEnabled()
 })
