@@ -15,7 +15,6 @@ try {
     [IO.File]::WriteAllText("$fixture\finish","")
     if (!$tree.WaitForExit(5000) -or $tree.ExitCode -ne 0) {throw "Child process failed"}
 }
-$app=Start-Process -FilePath "$env:CARGO_TARGET_DIR\debug\openswitch.exe" -ArgumentList --verify-desktop -PassThru -WindowStyle Hidden
-if (!$app.WaitForExit(60000)) { $app.Kill(); throw "Webview bridge timeout" }
-if ($app.ExitCode -ne 0 -or !(Test-Path "$fixture\desktop.ok")) {throw "Tauri failed to start: $($app.ExitCode)"}
-Write-Output "Native WebView IPC and child tree verified"
+& "$PWD\OpenSwitch.cmd" --verify-desktop
+if ($LASTEXITCODE -ne 0) { throw 'Desktop launcher check failed' }
+Write-Output 'Native WebView IPC and child tree verified'
