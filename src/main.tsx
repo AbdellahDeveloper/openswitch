@@ -25,6 +25,7 @@ import {apps,appName,call,filterProfiles,reason,running,shrinkHash,type SystemIn
 import {RouteStatus,ConnectionsCard,useHealth} from './routes'
 import {useUsage,Usage,UsageSettings} from './usage'
 import {BrowserPair} from './browser'
+import {WindowControls} from './window-controls'
 import {AppIcon} from './app-icon'
 import {Editor} from './editor'
 import {cn} from '@/lib/utils'
@@ -147,7 +148,7 @@ function Desktop({info}:{info:SystemInfo}){
  const metadata=(label:string,value:string)=><div className="flex min-w-0 flex-col gap-1"><div className="text-xs text-muted-foreground">{label}</div><div className="break-all text-sm">{value}</div></div>
  return <div className="flex h-screen overflow-hidden">
  <aside className={cn('flex shrink-0 flex-col gap-4 border-r bg-muted/45 px-3 py-4',collapsed?'w-16':'w-52')}>
- <div className="flex h-10 items-center gap-2.5 px-1"><img src="/mark.svg" className="size-8" alt="OpenSwitch"/>{!collapsed&&<span className="font-semibold tracking-tight text-lg">OpenSwitch</span>}</div>
+ <div data-tauri-drag-region="deep" className="flex h-10 select-none items-center gap-2.5 px-1"><img draggable={false} src="/mark.svg" className="size-8" alt="OpenSwitch"/>{!collapsed&&<span className="font-semibold tracking-tight text-lg">OpenSwitch</span>}</div>
  <div className="flex flex-col gap-1 pt-3">{!collapsed&&<p className="px-3 pb-2 text-xs font-medium text-muted-foreground">Workspace</p>}
  {(Object.keys(routes) as Page[]).map(k=>{
  const Icon=routes[k]
@@ -157,7 +158,7 @@ function Desktop({info}:{info:SystemInfo}){
  <div className="mt-auto"><Separator/><DropdownMenu><DropdownMenuTrigger asChild><Button variant="ghost" className="h-14 w-full justify-start px-1.5" aria-label="Workspace menu"><span className="flex size-8 shrink-0 items-center justify-center rounded-full border bg-background"><UserRound/></span>{!collapsed&&<><span className="flex flex-col items-start text-xs">Local workspace<span className="font-normal text-muted-foreground">{active.length} running</span></span><ChevronsUpDown className="ml-auto"/></>}</Button></DropdownMenuTrigger><DropdownMenuContent><DropdownMenuGroup><DropdownMenuItem onSelect={()=>perform('hide')}>Hide to tray</DropdownMenuItem><DropdownMenuItem onSelect={()=>ask({kind:'Quit'})}>Quit OpenSwitch</DropdownMenuItem></DropdownMenuGroup></DropdownMenuContent></DropdownMenu></div>
  </aside>
  <main className="flex min-w-0 flex-1 flex-col">
- <header className="flex h-14 shrink-0 items-center gap-3 border-b px-5 text-sm"><Button size="icon-sm" aria-label="Toggle sidebar" variant="ghost" onClick={()=>collapse(!collapsed)}><PanelLeft/></Button><Separator orientation="vertical" className="max-h-4"/><button type="button" className="text-muted-foreground hover:text-foreground hover:underline underline-offset-4" onClick={()=>{navigate('Overview');search('')}}>Workspace</button><ChevronRight className="size-3.5 text-muted-foreground"/>{page}</header>
+ <header data-tauri-drag-region="deep" className="flex h-14 shrink-0 select-none items-center gap-3 border-b pl-5 pr-3 text-sm"><Button size="icon-sm" aria-label="Toggle sidebar" variant="ghost" onClick={()=>collapse(!collapsed)}><PanelLeft/></Button><Separator orientation="vertical" className="max-h-4"/><button type="button" className="text-muted-foreground hover:text-foreground hover:underline underline-offset-4" onClick={()=>{navigate('Overview');search('')}}>Workspace</button><ChevronRight className="size-3.5 text-muted-foreground"/>{page}<WindowControls/></header>
  <div key={page} className="min-h-0 flex-1 overflow-y-auto"><div className="mx-auto flex max-w-[1400px] flex-col gap-6 p-7 xl:p-9">
  <div className="flex items-center justify-between gap-3"><div><h1 className="text-2xl font-semibold tracking-tight">{page}</h1><p className="mt-1 text-sm text-muted-foreground">{{Profiles:'Manage independent spaces for your desktop apps.',Overview:'A snapshot of this workspace.',Applications:'Detected installations and saved executables.',Compatibility:'Check approved files before launching.',Activity:'Recent events on this PC.',Settings:'Appearance, notifications and network preferences.'}[page]}</p></div>
  <div className="flex gap-2">{['Profiles','Applications'].includes(page)&&<Tooltip><TooltipTrigger asChild><Button size="icon-sm" aria-label="Refresh" variant="outline" onClick={()=>{approve({});rescan(v=>v+1);refresh();navigate(page)}}><RotateCw/></Button></TooltipTrigger><TooltipContent>Refresh applications and profiles</TooltipContent></Tooltip>}{['Profiles','Applications','Overview'].includes(page)&&newButton}</div></div>
@@ -168,7 +169,7 @@ function Desktop({info}:{info:SystemInfo}){
  <div className="flex items-center gap-3"><div className="relative flex-1"><Search className="absolute left-3 top-2.5 size-4 text-muted-foreground"/><Input className="pl-9" aria-label="Search profiles" placeholder="Search profiles or applications…" value={query} onChange={e=>search(e.target.value)}/></div>
  <Select value={filter} onValueChange={setFilter}><SelectTrigger aria-label="Filter by status"><ListFilter/><SelectValue/></SelectTrigger><SelectContent><SelectGroup>{['all','running','Stopped','Unknown'].map(v=><SelectItem key={v} value={v}>{v==='all'?'All statuses':v==='running'?'Running':v}</SelectItem>)}</SelectGroup></SelectContent></Select></div>
  {!ready&&!error?<Spinner/>:!p?<Empty className="min-h-[365px] border border-dashed"><EmptyHeader>
- <div className="relative mb-4 mt-1 flex h-16 w-32 items-center justify-center">{[Boxes,Layers,Globe].map((I,i)=><div key={i} className={cn('absolute flex size-14 items-center justify-center rounded-xl border bg-background shadow-sm',i===0&&'-translate-x-9 -rotate-12',i===1&&'z-10 -translate-y-2',i===2&&'translate-x-9 rotate-12')}><I className="size-6" strokeWidth={1.5}/></div>)}</div>
+ <div className="relative mb-4 mt-1 flex h-16 w-32 items-center justify-center">{[Boxes,Layers,Globe].map((I,i)=><div key={i} className={cn('absolute flex size-14 items-center justify-center rounded-xl border bg-background',i===0&&'-translate-x-9 -rotate-12',i===1&&'z-10 -translate-y-2',i===2&&'translate-x-9 rotate-12')}><I className="size-6" strokeWidth={1.5}/></div>)}</div>
  <EmptyTitle>{profiles.length?'No matching profiles':'Create your first profile'}</EmptyTitle><EmptyDescription>{profiles.length?'Try a different application, name or status.':'Keep separate sign-ins, settings and files for each account. Start with an app installed on this PC.'}</EmptyDescription></EmptyHeader>
  <EmptyContent>{profiles.length?<Button variant="outline" onClick={()=>{search('');setFilter('all')}}>Clear filters</Button>:<Button variant="outline" onClick={()=>navigate('Applications')}>View applications<ArrowUpRight data-icon="inline-end"/></Button>}</EmptyContent></Empty>:
  <div className="grid items-start gap-5 min-[1000px]:grid-cols-[minmax(0,1fr)_minmax(352px,41%)]">
@@ -185,7 +186,7 @@ function Desktop({info}:{info:SystemInfo}){
     <div className="flex min-w-0 flex-1 flex-col gap-1">
      <div className="flex min-w-0 items-center gap-2">
       <CardTitle className="truncate py-0.5" title={p.name}>{p.name}</CardTitle>
-      <span style={{backgroundColor:p.color}} className="size-2 shrink-0 rounded-full ring-1 ring-foreground/30"/>
+      <span style={{backgroundColor:p.color}} className="size-2 shrink-0 rounded-full outline outline-foreground/30"/>
      </div>
      <CardDescription>{appName[p.app]}</CardDescription>
     </div>

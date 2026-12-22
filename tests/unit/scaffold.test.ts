@@ -7,3 +7,9 @@ test('desktop shell serves bundled assets only',()=>{
  expect(config.app.security.csp).not.toContain('unsafe-eval')
  expect(config.build.frontendDist).toBe('../dist')
 })
+
+test('the desktop frame does not draw a system shadow',()=>{
+ const main=config.app.windows[0]
+ expect(main.decorations).toBe(false)
+ expect(main.shadow).toBe(false)
+})
