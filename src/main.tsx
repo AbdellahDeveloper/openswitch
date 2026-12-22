@@ -20,6 +20,7 @@ import {Activity as Pulse,AppWindow,ArrowUpRight,Boxes,ChevronRight,ChevronsUpDo
 import {DropdownMenu,DropdownMenuTrigger,DropdownMenuGroup,DropdownMenuContent,DropdownMenuItem,DropdownMenuSeparator} from '@/components/ui/dropdown-menu'
 import {apps,appName,call,filterProfiles,reason,running,shrinkHash,type SystemInfo,type Profile,type Snapshot,type Installation,type Activity} from './api'
 import {RouteStatus,ConnectionsCard,useHealth} from './routes'
+import {BrowserPair} from './browser'
 import {Editor} from './editor'
 import {cn} from '@/lib/utils'
 import './styles.css'
@@ -135,7 +136,7 @@ function Desktop({info}:{info:SystemInfo}){
  {run(x)}{rowMenu(x)}</div>)}</div></div>
  })}</div>
  <Card className="min-w-0"><CardHeader><div className="flex items-center gap-2"><span style={{backgroundColor:p.color}} className="size-2.5 shrink-0 rounded-full"/><CardTitle className="truncate">{p.name}</CardTitle></div><CardDescription>{appName[p.app]} · {p.status}</CardDescription></CardHeader>
- <CardContent className="flex flex-col gap-4"><Separator/>{metadata('Network',p.route.kind)}<RouteStatus key={p.id+p.revision+(p.run??'')} p={p} health={health[p.id]}/>{metadata('Application file',p.executable)}{metadata(status(p),shrinkHash(p.hash))}{metadata('Data folder',p.path)}
+ <CardContent className="flex flex-col gap-4"><Separator/>{metadata('Network',p.route.kind)}<RouteStatus key={p.id+p.revision+(p.run??'')} p={p} health={health[p.id]}/><BrowserPair key={p.id+p.run} profile={p} profiles={profiles} select={selectProfile}/>{metadata('Application file',p.executable)}{metadata(status(p),shrinkHash(p.hash))}{metadata('Data folder',p.path)}
  {status(p)==='Changed'&&<Alert><AlertDescription>The file changed. Review it in Edit profile.</AlertDescription></Alert>}
  </CardContent><CardFooter className="flex-wrap gap-2"><Button variant="outline" size="sm" disabled={p.status!=='Stopped'} onClick={()=>editor({existing:p})}><Pencil data-icon="inline-start"/>Edit</Button><Button size="sm" variant="outline" onClick={()=>perform('folder',p)}><Folder data-icon="inline-start"/>Folder</Button>{rowMenu(p)}</CardFooter></Card>
  </div>}

@@ -18,7 +18,7 @@ These checks cover the Windows launch and stop lifecycle. They use new disposabl
 - Both root process IDs belonged to the expected Windows jobs after the startup interval.
 - Stopping the first job removed its live receipt and left the second root process running. Stopping the second cleared its receipt.
 - Explicit erasure removed both disposable profile folders. A separate test checks that disallowed directory junctions block deletion and known shell links leave their external targets intact.
-- The Chrome test additionally opens the same loopback origin in two headless profiles, writes different local storage markers and verifies each marker after a page reload.
+- The Chrome test additionally opens the same loopback origin in two desktop profiles started minimized, writes different local storage markers and verifies each marker after a page reload. A new tab receives a third request and must return the first profile’s storage marker.
 
 These checks do not establish account isolation on remote services. Windows credentials, registry keys, system networking, shared OS services and app-specific data outside of the managed folders may still be shared. Test accounts are necessary to verify sign-in and remote usage independently.
 

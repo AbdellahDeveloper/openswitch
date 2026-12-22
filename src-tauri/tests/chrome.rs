@@ -40,7 +40,7 @@ fn chrome_storage_boundary() {
             executable: exe.clone(),
             hash: hash.clone(),
             arguments: vec![
-                "--headless=new".into(),
+                "--start-minimized".into(),
                 "--no-default-browser-check".into(),
                 "--disable-background-networking".into(),
                 "--disable-sync".into(),
@@ -58,9 +58,29 @@ fn chrome_storage_boundary() {
         let mut seen = std::collections::HashSet::new();
         let start = Instant::now();
         let (send, events) = std::sync::mpsc::channel();
-        while seen.len() < 2 && start.elapsed() < Duration::from_secs(60) {
+        let mut sent = false;
+        while seen.len() < 3 && start.elapsed() < Duration::from_secs(60) {
             for result in events.try_iter() {
                 seen.insert(result);
+            }
+            if seen.len() == 2 && !sent {
+                assert!(openswitch::browser::deliver(
+                    &mut rt,
+                    &s,
+                    work.profile,
+                    uuid::Uuid::new_v4(),
+                    &origin
+                )
+                .is_err());
+                openswitch::browser::deliver(
+                    &mut rt,
+                    &s,
+                    work.profile,
+                    work.run,
+                    &format!("{origin}/handoff"),
+                )
+                .unwrap();
+                sent = true;
             }
             if let Ok((mut socket, _)) = listener.accept() {
                 // Preconnected sockets may sit idle while the other browser needs a response.
@@ -82,11 +102,18 @@ fn chrome_storage_boundary() {
                         }
                     }
                     let path = request.split_whitespace().nth(1).unwrap_or("");
+                    if matches!(
+                        path,
+                        "/handoff" | "/tab/work" | "/tab/personal" | "/tab/undefined"
+                    ) {
+                        eprintln!("Local test route {path}");
+                    }
                     let body = match path {
                         "/work" | "/personal" => {
                             r#"<script>let v=location.pathname.slice(1);if(!localStorage.marker){localStorage.marker=v;location.reload()}else fetch('/report/'+v+'/'+localStorage.marker)</script>"#
                         }
-                        "/report/work/work" | "/report/personal/personal" => {
+                        "/handoff" => r#"<script>fetch('/tab/'+localStorage.marker)</script>"#,
+                        "/tab/work" | "/report/work/work" | "/report/personal/personal" => {
                             let _ = tx.send(path.to_owned());
                             "ok"
                         }
@@ -98,7 +125,7 @@ fn chrome_storage_boundary() {
                 sleep(Duration::from_millis(20))
             }
         }
-        assert_eq!(seen.len(), 2, "Received markers {seen:?}");
+        assert_eq!(seen.len(), 3, "Received markers {seen:?}");
         rt.stop(&s, work.profile).unwrap();
         assert_eq!(
             rt.status(&s, personal.profile).unwrap().unwrap().root.pid,

@@ -18,6 +18,13 @@ fn desktop_info(window: tauri::WebviewWindow) -> openswitch::Result<serde_json::
     )
 }
 fn main() {
+    if let Some(key) = std::env::var_os("OPENSWITCH_BRIDGE") {
+        let args = std::env::args().collect::<Vec<_>>();
+        let status = args.len() == 2
+            && uuid::Uuid::parse_str(&key.to_string_lossy())
+                .is_ok_and(|id| openswitch::browser::send(id, &args[1]).is_ok());
+        std::process::exit(if status { 0 } else { 1 })
+    }
     if std::env::args().nth(1).as_deref() == Some("--guardian") {
         if openswitch::runtime::guardian().is_err() {
             std::process::exit(1)

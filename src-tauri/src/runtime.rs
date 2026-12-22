@@ -184,6 +184,29 @@ impl Job {
         Ok(())
     }
     pub fn start(&self, p: &Plan) -> Result<Identity> {
+        self.spawn(p).map(|(id, _)| id)
+    }
+    pub fn run_chrome_helper(&self, p: &Plan) -> Result<()> {
+        let (_, process) = self.spawn(p)?;
+        let mut code = u32::MAX;
+        let ok = unsafe {
+            WaitForSingleObject(process.as_raw_handle(), 2000) == WAIT_OBJECT_0
+                && GetExitCodeProcess(process.as_raw_handle(), &mut code) != 0
+                // Chromium returns NORMAL_EXIT_PROCESS_NOTIFIED (21) on a successful tab handoff.
+                && matches!(code,0|21)
+        };
+        self.stop()?;
+        if ok {
+            Ok(())
+        } else {
+            Err(if code == u32::MAX {
+                "Chrome handoff timed out".into()
+            } else {
+                format!("Chrome handoff failed (code {code})")
+            })
+        }
+    }
+    fn spawn(&self, p: &Plan) -> Result<(Identity, OwnedHandle)> {
         let exe = p.exe.to_str().ok_or("Invalid executable path")?;
         let line = std::iter::once(exe)
             .chain(p.args.iter().map(String::as_str))
@@ -235,10 +258,13 @@ impl Job {
                 TerminateProcess(process.as_raw_handle(), 1);
                 return Err(e);
             }
-            Ok(Identity {
-                pid: pi.dwProcessId,
-                created: stamp(process.as_raw_handle())?,
-            })
+            Ok((
+                Identity {
+                    pid: pi.dwProcessId,
+                    created: stamp(process.as_raw_handle())?,
+                },
+                process,
+            ))
         }
     }
 }
@@ -410,7 +436,12 @@ impl Runtime {
         } else {
             None
         };
-        let plan = plan(p, dir, side.as_ref().map(|x| x.port))?;
+        let mut plan = plan(p, dir, side.as_ref().map(|x| x.port))?;
+        if p.app != App::Chrome {
+            plan.env
+                .insert("BROWSER".into(), host.to_string_lossy().into_owned());
+            plan.env.insert("OPENSWITCH_BRIDGE".into(), run.to_string());
+        }
         if matches!(p.route, Route::Proxy { .. }) || p.app == App::Claude && side.is_some() {
             crate::network::probe(plan.env.get("ALL_PROXY").map(String::as_str))?;
         }
