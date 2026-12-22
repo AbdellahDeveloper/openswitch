@@ -11,7 +11,7 @@ async function desktop(page:Page){
  if(action==='discover')return [{app:'Chrome',path:'D:\\Foo\\Chrome.exe'}]
  if(action==='inspect')return 'C'.repeat(64)
  if(action==='environment')return ''
- if(action==='save'){const id=input.id??'abc';profiles=[{...input,id,revision:1,path:'D:\\test',created:1,status:'Stopped'}];return id}
+ if(action==='save'){const id=input.id??'abc';profiles=[{...input,id,browser:input.app==='Chrome'?id:null,revision:1,path:'D:\\test',created:1,status:'Stopped'}];return id}
  if(action==='launch'||action==='stop')profiles[0].status=action==='launch'?'Running':'Stopped'
  if(action==='delete'){if(input.erase)throw new Error('unexpected data wipe');profiles=[]}
  if(action==='history')return [{id:'abc',action:'created',at:123456}]
@@ -52,6 +52,10 @@ test('create, filter, launch, stop and remove while retaining files',async({page
  await button('Start').click()
  await expect(button('Stop')).toBeVisible()
  await expect(button('Edit')).toBeDisabled()
+ await button('Open link in Chrome').click()
+ await page.getByLabel('Web address').fill('https://example.test/test')
+ await button('Open tab').click()
+ await expect(page.getByRole('dialog')).toHaveCount(0)
  await button('Stop').click()
  await page.getByRole('dialog').getByRole('button',{name:'Stop'}).click()
  await expect(button('Start')).toBeVisible()

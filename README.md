@@ -33,9 +33,15 @@ Run `tools/test-apps.ps1` after setup. Supply an absolute executable path or the
 .\tools\test-apps.ps1 -Chrome discover -Codex discover -Claude discover -ZCode discover -KimiCode discover -Antigravity discover
 ```
 
-The suite starts two profiles per application in separate Windows jobs and checks for user data in both folders. It stops the first profile, verifies the second process survived, stops it and requests deletion of both test profiles. The Chrome test also exercises same-origin local storage and reloads in two headless browsers. The tests use no account credentials and do not cover authenticated provider workflows. The Antigravity adapter targets the desktop application with the bundled language server.
+The suite starts two profiles per application in separate Windows jobs and checks for user data in both folders. It stops the first profile, verifies the second process survived, stops it and requests deletion of both test profiles. The Chrome test also exercises same-origin local storage and reloads in two desktop browsers started minimized. The tests use no account credentials and do not cover authenticated provider workflows. The Antigravity adapter targets the desktop application with the bundled language server.
 
 Ordinary tests use locally compiled process trees for all six launch recipes. Live tests are explicitly marked as ignored in that suite.
+
+## Browser pairing
+
+Give the source profile and one desktop Chrome profile the same name and network route. Start both. Select the source and choose **Open link in Chrome**. Cooperating tools can also invoke the profile’s `BROWSER` executable with a single HTTP or HTTPS address. The manager must be running. It checks membership in the source Windows job and refuses an ambiguous match, a changed executable or an inactive route. Windows default browser settings are unchanged.
+
+Chrome may store the URL in history. The operating system can expose command line arguments to tools with sufficient access. OpenSwitch does not write link text to the activity log. A successful handoff means Chrome accepted the request. It does not verify completion of a sign-in.
 
 ## Git workflow
 
