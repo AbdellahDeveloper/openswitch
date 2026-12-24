@@ -1,0 +1,11 @@
+{
+  "accepted": "Chrome heeft de link geaccepteerd",
+  "pairing": "Browser-koppeling",
+  "match": "Match een Chrome profiel op naam en netwerkroute.",
+  "open": "Link openen in Chrome",
+  "start": "Start de gekoppelde profielen om een tabblad te openen.",
+  "newTab": "Open een nieuw tabblad",
+  "privacy": "OpenSwitch slaat het adres niet op. Chrome kan het in de geschiedenis opnemen.",
+  "address": "Webadres",
+  "openTab": "Tabblad openen"
+}

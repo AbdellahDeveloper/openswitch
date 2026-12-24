@@ -1,0 +1,14 @@
+{
+  "appearance": "Wygląd",
+  "appearanceHint": "Wybierz język i motyw aplikacji OpenSwitch.",
+  "dark": "Tryb ciemny",
+  "about": "O nas",
+  "repository": "GitHub Repozytorium (Open Source!)",
+  "version": "Wersja {version}",
+  "description": "Uruchom wiele kont obok siebie na Windows. Każdy profil ma własne pliki, ustawienia i preferencje sieciowe.",
+  "credits": "Zbudowany z {heart} przez {author}",
+  "storage": "Magazyn lokalny",
+  "trayOpen": "Otwórz OpenSwitch",
+  "traySettings": "Wyświetlacz i alerty…",
+  "trayQuit": "Wyjdź OpenSwitch…"
+}

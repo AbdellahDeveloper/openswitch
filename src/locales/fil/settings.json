@@ -1,0 +1,14 @@
+{
+  "appearance": "Hitsura",
+  "appearanceHint": "Piliin ang wika at tema para sa OpenSwitch.",
+  "dark": "Dark mode",
+  "about": "Tungkol sa amin",
+  "repository": "GitHub Repository (Open Source!)",
+  "version": "Bersyon {version}",
+  "description": "Magpatakbo ng maraming account nang magkatabi sa Windows. Ang bawat profile ay may sariling mga file, setting at kagustuhan sa network.",
+  "credits": "Binuo gamit ang {heart} ni {author}",
+  "storage": "Lokal na imbakan",
+  "trayOpen": "Buksan ang OpenSwitch",
+  "traySettings": "Display at mga alerto…",
+  "trayQuit": "Umalis OpenSwitch…"
+}

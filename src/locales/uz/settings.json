@@ -1,0 +1,14 @@
+{
+  "appearance": "Ko‘rinish",
+  "appearanceHint": "OpenSwitch uchun til va mavzuni tanlang.",
+  "dark": "Qorong'i rejim",
+  "about": "Biz haqimizda",
+  "repository": "GitHub (Ochiq Manbali!Jihozi )",
+  "version": "Versiya {version}",
+  "description": "Windows-da bir nechta hisoblarni yonma-yon boshqaring. Har bir Profil o'z fayllari, sozlamalari va tarmoq parametrlariga ega.",
+  "credits": "{author}tomonidan {heart} bilan qurilgan",
+  "storage": "Mahalliy saqlash",
+  "trayOpen": "Ochiq OpenSwitch",
+  "traySettings": "Displey va ogohlantirishlar…",
+  "trayQuit": "Chiqish OpenSwitch…"
+}

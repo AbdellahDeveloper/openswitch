@@ -1,0 +1,14 @@
+{
+  "appearance": "Utseende",
+  "appearanceHint": "Velg språk og tema for OpenSwitch.",
+  "dark": "Mørk modus",
+  "about": "Om oss",
+  "repository": "GitHub Repository (Åpen kildekode!)",
+  "version": "Versjon {version}",
+  "description": "Kjør flere kontoer side ved side på Windows. Hver profil har sine egne filer, innstillinger og nettverkspreferanser.",
+  "credits": "Bygget med {heart} av {author}",
+  "storage": "Lokal lagring",
+  "trayOpen": "Åpne OpenSwitch",
+  "traySettings": "Visning og varsler...",
+  "trayQuit": "Avslutt OpenSwitch..."
+}

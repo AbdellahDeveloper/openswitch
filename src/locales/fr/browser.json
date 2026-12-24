@@ -1,0 +1,11 @@
+{
+  "accepted": "Chrome a accepté le lien",
+  "pairing": "Association du navigateur",
+  "match": "Associez un profil Chrome par son nom et sa route réseau.",
+  "open": "Ouvrir le lien dans Chrome",
+  "start": "Démarrez les profils associés pour ouvrir un onglet.",
+  "newTab": "Ouvrir un nouvel onglet",
+  "privacy": "OpenSwitch n’enregistre pas l’adresse. Chrome peut la conserver dans l’historique.",
+  "address": "Adresse web",
+  "openTab": "Ouvrir l’onglet"
+}

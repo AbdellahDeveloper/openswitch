@@ -1,0 +1,14 @@
+{
+  "appearance": "Penampilan",
+  "appearanceHint": "Pilih bahasa dan tema untuk OpenSwitch.",
+  "dark": "Mod gelap",
+  "about": "Tentang kami",
+  "repository": "GitHub Repositori (Sumber Terbuka!)",
+  "version": "Versi {version}",
+  "description": "Jalankan berbilang akaun bersebelahan pada Windows. Setiap profil mempunyai fail, tetapan dan pilihan rangkaiannya sendiri.",
+  "credits": "Dibina dengan {heart} oleh {author}",
+  "storage": "Storan tempatan",
+  "trayOpen": "Buka OpenSwitch",
+  "traySettings": "Paparan dan makluman…",
+  "trayQuit": "Berhenti OpenSwitch…"
+}

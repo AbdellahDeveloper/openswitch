@@ -1,0 +1,14 @@
+{
+  "appearance": "Giao diện",
+  "appearanceHint": "Chọn ngôn ngữ và chủ đề cho OpenSwitch.",
+  "dark": "Chế độ tối",
+  "about": "Về chúng tôi",
+  "repository": "GitHub Kho lưu trữ (Nguồn mở!)",
+  "version": "Phiên bản {version}",
+  "description": "Chạy nhiều tài khoản cạnh nhau trên Windows. Mỗi cấu hình có các tệp, cài đặt và tùy chọn mạng riêng.",
+  "credits": "Được xây dựng bằng {heart} bởi {author}",
+  "storage": "Bộ nhớ cục bộ",
+  "trayOpen": "Mở OpenSwitch",
+  "traySettings": "Hiển thị và cảnh báo…",
+  "trayQuit": "Thoát OpenSwitch…"
+}

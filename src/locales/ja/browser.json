@@ -1,0 +1,11 @@
+{
+  "accepted": "Chrome がリンクを承認しました",
+  "pairing": "ブラウザのペアリング",
+  "match": "名前とネットワーク ルートで Chrome プロファイルを照合します。",
+  "open": "Chrome でリンクを開く",
+  "start": "リンクされたプロファイルを起動してタブを開きます。",
+  "newTab": "新しいタブを開く",
+  "privacy": "OpenSwitch はアドレスを保存しません。 Chrome は履歴に記録することがあります。",
+  "address": "ウェブアドレス",
+  "openTab": "タブを開く"
+}

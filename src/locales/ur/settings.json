@@ -1,0 +1,14 @@
+{
+  "appearance": "ظاہری شکل",
+  "appearanceHint": "OpenSwitch کی زبان اور تھیم منتخب کریں۔",
+  "dark": "ڈارک موڈ",
+  "about": "ہمارے بارے میں",
+  "repository": "GitHub ذخیرہ (اوپن سورس!)",
+  "version": "ورژن {version}",
+  "description": "Windows پر ایک ساتھ متعدد اکاؤنٹس چلائیں۔ ہر پروفائل کی اپنی فائلیں، سیٹنگز اور نیٹ ورک کی ترجیحات ہوتی ہیں۔",
+  "credits": "{heart} by {author} کے ساتھ بنایا گیا",
+  "storage": "مقامی اسٹوریج",
+  "trayOpen": "OpenSwitch کھولیں",
+  "traySettings": "ڈسپلے اور الرٹس…",
+  "trayQuit": "چھوڑیں OpenSwitch…"
+}

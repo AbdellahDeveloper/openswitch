@@ -1,0 +1,14 @@
+{
+  "appearance": "外観",
+  "appearanceHint": "OpenSwitch の言語とテーマを選択します。",
+  "dark": "ダークモード",
+  "about": "私たちについて",
+  "repository": "GitHub リポジトリ (オープンソース!)",
+  "version": "バージョン {version}",
+  "description": "Windows で複数のアカウントを並べて実行します。 各プロファイルには独自のファイル、設定、ネットワーク設定があります。",
+  "credits": "{author} によって {heart} で構築されました",
+  "storage": "ローカルストレージ",
+  "trayOpen": "OpenSwitch を開く",
+  "traySettings": "表示と警告…",
+  "trayQuit": "OpenSwitch を終了します…"
+}

@@ -1,0 +1,14 @@
+{
+  "appearance": "Darstellung",
+  "appearanceHint": "Wähle Sprache und Design für OpenSwitch.",
+  "dark": "Dunkler Modus",
+  "about": "Über uns",
+  "repository": "GitHub Repository (Open Source!)",
+  "version": "Version {version}",
+  "description": "Führen Sie mehrere Konten nebeneinander auf Windows aus. Jedes Profil verfügt über eigene Dateien, Einstellungen und Netzwerkeinstellungen.",
+  "credits": "Gebaut mit {heart} von {author}",
+  "storage": "Lokaler Speicher",
+  "trayOpen": "OpenSwitch öffnen",
+  "traySettings": "Anzeige und Benachrichtigungen…",
+  "trayQuit": "Beenden Sie OpenSwitch…"
+}

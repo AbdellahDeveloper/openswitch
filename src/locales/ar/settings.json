@@ -1,0 +1,14 @@
+{
+  "appearance": "المظهر",
+  "appearanceHint": "اختر لغة OpenSwitch وسمته.",
+  "dark": "الوضع المظلم",
+  "about": "عنا",
+  "repository": "GitHub المستودع (مفتوح المصدر!)",
+  "version": "النسخة {version}",
+  "description": "قم بتشغيل حسابات متعددة جنبًا إلى جنب على Windows. يحتوي كل ملف تعريف على ملفاته وإعداداته وتفضيلات الشبكة الخاصة به.",
+  "credits": "بنيت مع {heart} بواسطة {author}",
+  "storage": "التخزين المحلي",
+  "trayOpen": "مفتوح OpenSwitch",
+  "traySettings": "عرض وتنبيهات...",
+  "trayQuit": "قم بإنهاء OpenSwitch…"
+}

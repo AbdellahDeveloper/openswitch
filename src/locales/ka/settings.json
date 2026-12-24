@@ -1,0 +1,14 @@
+{
+  "appearance": "გარეგნობა",
+  "appearanceHint": "აირჩიეთ OpenSwitch-ის ენა და თემა.",
+  "dark": "მუქი რეჟიმი",
+  "about": "ჩვენს შესახებ",
+  "repository": "GitHub საცავი (ღია წყარო!)",
+  "version": "ვერსია {version}",
+  "description": "გაუშვით მრავალი ანგარიში გვერდიგვერდ Windows - ზე. თითოეულ პროფილს აქვს საკუთარი ფაილები, პარამეტრები და ქსელის პარამეტრები.",
+  "credits": "აშენდა {heart} მიერ {author}",
+  "storage": "ადგილობრივი შენახვა",
+  "trayOpen": "ღია OpenSwitch",
+  "traySettings": "ჩვენება და შეტყობინებები…",
+  "trayQuit": "დატოვა OpenSwitch…"
+}

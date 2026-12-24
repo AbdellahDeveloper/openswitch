@@ -25,6 +25,7 @@ const Toaster = ({ ...props }: ToasterProps) => {
       }}
       style={
         {
+          fontFamily: "inherit",
           "--normal-bg": "var(--background)",
           "--normal-text": "var(--foreground)",
           "--normal-border": "var(--border)",

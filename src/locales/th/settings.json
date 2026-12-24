@@ -1,0 +1,14 @@
+{
+  "appearance": "รูปลักษณ์",
+  "appearanceHint": "เลือกภาษาและธีมของ OpenSwitch",
+  "dark": "โหมดมืด",
+  "about": "เกี่ยวกับเรา",
+  "repository": "GitHub พื้นที่เก็บข้อมูล (โอเพ่นซอร์ส!)",
+  "version": "เวอร์ชัน {version}",
+  "description": "ใช้งานหลายบัญชีเคียงข้างกันบน Windows แต่ละโปรไฟล์มีไฟล์ การตั้งค่า และการตั้งค่าเครือข่ายของตัวเอง",
+  "credits": "สร้างด้วย {heart} โดย {author}",
+  "storage": "ที่จัดเก็บในตัวเครื่อง",
+  "trayOpen": "เปิด OpenSwitch",
+  "traySettings": "จอแสดงผลและการแจ้งเตือน...",
+  "trayQuit": "ออก OpenSwitch…"
+}

@@ -1,0 +1,14 @@
+{
+  "appearance": "ظاهر",
+  "appearanceHint": "زبان و پوستهٔ OpenSwitch را انتخاب کنید.",
+  "dark": "حالت تاریک",
+  "about": "درباره ما",
+  "repository": "GitHub مخزن (منبع باز!)",
+  "version": "نسخه {version}",
+  "description": "چندین حساب را در کنار هم در Windows اجرا کنید. هر پروفایل فایل ها ، تنظیمات و تنظیمات شبکه خاص خود را دارد.",
+  "credits": "ساخته شده با {heart} توسط {author}",
+  "storage": "ذخیره سازی محلی",
+  "trayOpen": "باز OpenSwitch",
+  "traySettings": "نمایش و هشدارها…",
+  "trayQuit": "ترک OpenSwitch…"
+}

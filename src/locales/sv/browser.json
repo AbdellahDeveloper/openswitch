@@ -1,0 +1,11 @@
+{
+  "accepted": "Chrome accepterade länken",
+  "pairing": "Webbläsarparning",
+  "match": "Matcha en Chrome-profil med namn och nätverksrutt.",
+  "open": "Öppna länken i Chrome",
+  "start": "Starta de länkade profilerna för att öppna en flik.",
+  "newTab": "Öppna en ny flik",
+  "privacy": "OpenSwitch sparar inte adressen. Chrome kan spela in det i historien.",
+  "address": "Webbadress",
+  "openTab": "Öppna fliken"
+}

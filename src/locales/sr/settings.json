@@ -1,0 +1,14 @@
+{
+  "appearance": "Изглед",
+  "appearanceHint": "Изаберите језик и тему за OpenSwitch.",
+  "dark": "Тамни режим",
+  "about": "О нама",
+  "repository": "GitHub Репозиторијум (отворени код!)",
+  "version": "Верзија {version}",
+  "description": "Покрените више налога један поред другог на Windows. Сваки профил има своје датотеке, подешавања и мрежне поставке.",
+  "credits": "Изграђен са {heart} од {author}",
+  "storage": "Локално складиште",
+  "trayOpen": "Отворено OpenSwitch",
+  "traySettings": "Приказ и упозорења…",
+  "trayQuit": "Прекини OpenSwitch…"
+}

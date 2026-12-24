@@ -1,0 +1,14 @@
+{
+  "appearance": "ገጽታ",
+  "appearanceHint": "ለOpenSwitch ቋንቋ እና ገጽታ ይምረጡ።",
+  "dark": "ጨለማ ሁነታ",
+  "about": "ስለ እኛ",
+  "repository": "GitHub ማከማቻ (ክፍት ምንጭ!)",
+  "version": "የሚሰጡዋቸውን {version}",
+  "description": "Windows ላይ ጎን ለጎን በርካታ መለያዎች አሂድ. እያንዳንዱ መገለጫ የራሱ ፋይሎች ፣ ቅንብሮች እና የአውታረ መረብ ምርጫዎች አሉት ።",
+  "credits": "አዳዲስ ግምገማዎች አሁን {heart} ነው {author}",
+  "storage": "አካባቢያዊ ማከማቻ",
+  "trayOpen": "ክፍት OpenSwitch",
+  "traySettings": "ማሳያ እና ማንቂያዎች…",
+  "trayQuit": "ቁረጥ OpenSwitch…"
+}

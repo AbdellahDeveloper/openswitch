@@ -1,0 +1,14 @@
+{
+  "appearance": "Vzhled",
+  "appearanceHint": "Vyberte jazyk a motiv aplikace OpenSwitch.",
+  "dark": "Tmavý režim",
+  "about": "O nás",
+  "repository": "Úložiště GitHub (otevřený zdroj!)",
+  "version": "Verze {version}",
+  "description": "Provozujte více účtů vedle sebe na Windows. Každý profil má své vlastní soubory, nastavení a předvolby sítě.",
+  "credits": "Postaveno pomocí {heart} od {author}",
+  "storage": "Místní úložiště",
+  "trayOpen": "Otevřít OpenSwitch",
+  "traySettings": "Displej a upozornění…",
+  "trayQuit": "Ukončit OpenSwitch…"
+}

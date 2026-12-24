@@ -1,0 +1,14 @@
+{
+  "appearance": "Apariencia",
+  "appearanceHint": "Elige el idioma y el tema de OpenSwitch.",
+  "dark": "Modo oscuro",
+  "about": "Acerca de",
+  "repository": "Repositorio de GitHub (¡código abierto!)",
+  "version": "Versión {version}",
+  "description": "Usa varias cuentas a la vez en Windows. Cada perfil tiene sus propios archivos, ajustes y preferencias de red.",
+  "credits": "Creado con {heart} por {author}",
+  "storage": "Almacenamiento local",
+  "trayOpen": "Abrir OpenSwitch",
+  "traySettings": "Pantalla y alertas…",
+  "trayQuit": "Salir de OpenSwitch…"
+}

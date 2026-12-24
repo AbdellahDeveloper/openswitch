@@ -1,0 +1,14 @@
+{
+  "appearance": "Aspect",
+  "appearanceHint": "Alege limba și tema pentru OpenSwitch.",
+  "dark": "Modul întunecat",
+  "about": "Despre noi",
+  "repository": "GitHub Depozitare (Open Source!)",
+  "version": "Versiunea {version}",
+  "description": "Rulați mai multe conturi unul lângă altul pe Windows. Fiecare profil are propriile fișiere, setări și preferințe de rețea.",
+  "credits": "Construit cu {heart} de {author}",
+  "storage": "Stocare locală",
+  "trayOpen": "Deschide OpenSwitch",
+  "traySettings": "Afișaj și alerte...",
+  "trayQuit": "Ieși din OpenSwitch..."
+}

@@ -1,0 +1,11 @@
+{
+  "accepted": "Chrome接受了鏈接",
+  "pairing": "瀏覽器配對",
+  "match": "依名稱和網路路由匹配Chrome設定檔。",
+  "open": "在Chrome打開鏈接",
+  "start": "啟動連結的設定檔以開啟選項卡。",
+  "newTab": "開啟新分頁",
+  "privacy": "OpenSwitch 不保存位址。 Chrome可能會載入史冊。",
+  "address": "網址",
+  "openTab": "打開選項卡"
+}

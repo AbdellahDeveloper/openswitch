@@ -1,0 +1,14 @@
+{
+  "appearance": "Сыртқы көрініс",
+  "appearanceHint": "OpenSwitch тілін және тақырыбын таңдаңыз.",
+  "dark": "Қараңғы режим",
+  "about": "Біз туралы",
+  "repository": "GitHub Репозиторий (Ашық Көзі!)",
+  "version": "{version} нұсқасы",
+  "description": "Windows - де бірнеше шоттарды қатар жүргізіңіз. Әрбір профильдің өз файлдары, параметрлері және желі параметрлері бар.",
+  "credits": "{heart}-дан {author}-ға дейін салынған",
+  "storage": "Жергілікті сақтау",
+  "trayOpen": "Ашық OpenSwitch",
+  "traySettings": "Дисплей және ескертулер…",
+  "trayQuit": "Шығу OpenSwitch…"
+}

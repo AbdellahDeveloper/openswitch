@@ -1,0 +1,11 @@
+{
+  "accepted": "Chrome接受了链接",
+  "pairing": "浏览器配对",
+  "match": "按名称和网络路由匹配Chrome配置文件。",
+  "open": "在Chrome打开链接",
+  "start": "启动链接的配置文件以打开选项卡。",
+  "newTab": "打开新标签页",
+  "privacy": "OpenSwitch 不保存地址。 Chrome可能会载入史册。",
+  "address": "网址",
+  "openTab": "打开选项卡"
+}

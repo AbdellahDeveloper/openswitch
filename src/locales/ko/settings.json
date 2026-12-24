@@ -1,0 +1,14 @@
+{
+  "appearance": "모양",
+  "appearanceHint": "OpenSwitch의 언어와 테마를 선택하세요.",
+  "dark": "다크 모드",
+  "about": "회사 소개",
+  "repository": "GitHub 저장소(오픈 소스!)",
+  "version": "버전 {version}",
+  "description": "Windows에서 여러 계정을 나란히 실행하세요. 각 프로필에는 고유한 파일, 설정 및 네트워크 기본 설정이 있습니다.",
+  "credits": "{author}에 의해 {heart}로 제작됨",
+  "storage": "로컬 저장소",
+  "trayOpen": "OpenSwitch 열기",
+  "traySettings": "디스플레이 및 알림…",
+  "trayQuit": "그만둬 OpenSwitch…"
+}

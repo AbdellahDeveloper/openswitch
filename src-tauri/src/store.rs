@@ -382,20 +382,36 @@ pub struct Store {
 }
 impl Store {
     pub fn open(root: PathBuf) -> Result<Self> {
+        Self::try_open(root)?.ok_or_else(|| {
+            "Another copy of OpenSwitch is using these profiles. Open it from the system tray, or quit it and retry here. Quitting stops its running profiles.".to_owned()
+        })
+    }
+    // Only a conflicting file lock is a second launch. Keep real storage errors visible.
+    pub fn try_open(root: PathBuf) -> Result<Option<Self>> {
         ensure(&root)?;
         let lock = root.join(".manager.lock");
         guard(&lock)?;
-        let handle = OpenOptions::new()
+        let handle = match OpenOptions::new()
             .create(true)
             .truncate(false)
             .write(true)
             .share_mode(0)
             .open(lock)
-            .map_err(|error| match error.raw_os_error().map(|code|code as u32) {
-                Some(ERROR_SHARING_VIOLATION | ERROR_LOCK_VIOLATION) =>
-                    "Another copy of OpenSwitch is using these profiles. Open it from the system tray, or quit it and retry here. Quitting stops its running profiles.".to_owned(),
-                _ => format!("Cannot open the profiles folder {}. Check that you have write access. ({error})",root.display()),
-            })?;
+        {
+            Ok(handle) => handle,
+            Err(error) => {
+                if matches!(
+                    error.raw_os_error().map(|code| code as u32),
+                    Some(ERROR_SHARING_VIOLATION | ERROR_LOCK_VIOLATION)
+                ) {
+                    return Ok(None);
+                }
+                return Err(format!(
+                    "Cannot open the profiles folder {}. Check that you have write access. ({error})",
+                    root.display()
+                ));
+            }
+        };
         let path = root.join("catalog.json");
         let catalog: Catalog = if path.try_exists().map_err(err)? {
             serde_json::from_slice(&read_limited(&path, 4194304)?).map_err(err)?
@@ -409,11 +425,11 @@ impl Store {
             }
         };
         catalog.validate()?;
-        Ok(Self {
+        Ok(Some(Self {
             root,
             catalog,
             _lock: handle,
-        })
+        }))
     }
     pub fn path(&self, id: Uuid) -> PathBuf {
         self.root.join("Profiles").join(id.to_string())

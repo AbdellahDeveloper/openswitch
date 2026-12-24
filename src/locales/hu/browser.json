@@ -1,0 +1,11 @@
+{
+  "accepted": "Chrome elfogadta a linket",
+  "pairing": "Böngésző párosítás",
+  "match": "Párosítson egy Chrome profilt név és hálózati útvonal alapján.",
+  "open": "Link megnyitása itt: Chrome",
+  "start": "Indítsa el a kapcsolt profilokat egy lap megnyitásához.",
+  "newTab": "Nyisson meg egy új lapot",
+  "privacy": "OpenSwitch nem menti a címet. Chrome rögzítheti a történelemben.",
+  "address": "Webcím",
+  "openTab": "Lap megnyitása"
+}

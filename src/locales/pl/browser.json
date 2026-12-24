@@ -1,0 +1,11 @@
+{
+  "accepted": "Chrome zaakceptował link",
+  "pairing": "Parowanie przeglądarki",
+  "match": "Dopasuj profil Chrome według nazwy i trasy sieciowej.",
+  "open": "Otwórz link w Chrome",
+  "start": "Uruchom połączone profile, aby otworzyć kartę.",
+  "newTab": "Otwórz nową kartę",
+  "privacy": "OpenSwitch nie zapisuje adresu. Chrome może zapisać to w historii.",
+  "address": "Adres internetowy",
+  "openTab": "Otwórz kartę"
+}

@@ -1,0 +1,14 @@
+{
+  "appearance": "Görünüş",
+  "appearanceHint": "OpenSwitch üçün dil və mövzu seçin.",
+  "dark": "Qaranlıq rejim",
+  "about": "Haqqımızda",
+  "repository": "Depo GitHub (açıq mənbə!)",
+  "version": "Version {version}",
+  "description": "Windows-da eyni anda birdən çox hesabı işə salın. Hər profilin öz faylları, parametrləri və şəbəkə üstünlükləri var.",
+  "credits": "İlə inşa {heart} almaq {author}",
+  "storage": "Yerli saxlama",
+  "trayOpen": "Açıq OpenSwitch",
+  "traySettings": "Ekran və siqnallar…",
+  "trayQuit": "Atmaq OpenSwitch…"
+}

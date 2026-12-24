@@ -1,0 +1,14 @@
+{
+  "appearance": "Voorkoms",
+  "appearanceHint": "Kies die taal en tema vir OpenSwitch.",
+  "dark": "Donker modus",
+  "about": "Oor ons",
+  "repository": "GitHub Bewaarplek (Open Source!)",
+  "version": "Weergawe {version}",
+  "description": "Begin verskeie rekeninge langs mekaar op Windows. Elke profiel het sy eie lêers, instellings en netwerkvoorkeure.",
+  "credits": "Gebou met {heart} deur {author}",
+  "storage": "Plaaslike berging",
+  "trayOpen": "Oop OpenSwitch",
+  "traySettings": "Vertoon en waarskuwings…",
+  "trayQuit": "Ophou OpenSwitch…"
+}

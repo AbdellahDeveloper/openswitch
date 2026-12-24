@@ -1,0 +1,14 @@
+{
+  "appearance": "Տեսք",
+  "appearanceHint": "Ընտրեք OpenSwitch-ի լեզուն և թեման։",
+  "dark": "Մութ ռեժիմ",
+  "about": "Մեր մասին",
+  "repository": "GitHub պահոց (բաց աղբյուր!)",
+  "version": "Տարբերակ {version}",
+  "description": "Գործարկել բազմաթիվ հաշիվներ միաժամանակ Windows-ում: Յուրաքանչյուր պրոֆիլ ունի իր ֆայլերը, կարգավորումները և ցանցի նախապատվությունները:",
+  "credits": "Կառուցվել {heart} գնել {author}",
+  "storage": "Տեղական պահեստ",
+  "trayOpen": "Բացել OpenSwitch",
+  "traySettings": "Ցուցադրում և ահազանգեր…",
+  "trayQuit": "Նետում OpenSwitch…"
+}

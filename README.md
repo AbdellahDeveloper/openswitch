@@ -1,6 +1,6 @@
 # OpenSwitch
 
-A native Windows desktop application written in Rust and TypeScript. Tauri hosts a local React frontend with shadcn/ui components and Geist. All fonts and UI assets are bundled.
+A native Windows desktop application written in Rust and TypeScript. Tauri hosts a local React frontend with shadcn/ui components and Outfit. The app bundles Outfit and Geist locally and uses system fonts for additional scripts.
 
 ## Manual testing on Windows
 
@@ -9,6 +9,22 @@ After a local build, double-click **OpenSwitch.cmd** in the repository root. It 
 1. Open **Applications** to check detected installations. Choose **New profile** under **Profiles**, select an installed app and review the executable.
 2. Create two profiles with different names. Start both, stop the first and check that the second stays open.
 3. Close the window and reopen it from the system tray. Use **Quit OpenSwitch** to stop all managed profiles and exit. Save any open work first.
+
+If you launch OpenSwitch twice, **Close this window** leaves the first copy and its profiles running. **Quit other copy** stops its managed profiles and opens the workspace in the new window. Save your work first. If the first copy is an older build, quit it from the system tray and the new window will continue automatically.
+
+### Applications and profile details
+
+In **Profiles**, click an application heading to collapse or expand all its profiles. Select a profile to open the details panel and use **×** to close it. **Additional info** shows the executable path and its approval status. If the file changed or is unavailable, choose **Review** on the stopped profile and check the executable before approving it.
+
+To update a stopped profile, choose **Edit**. Switch between **Profile details**, **Application**, **Environment variables**, and **Network** in the sidebar. Your edits stay in the window as you switch tabs. Choose **Save** to keep the profile stopped or **Save & Launch** to start it with the new settings.
+
+When no profiles are running, **Overview** shows the last profile you started that still exists in your recent activity. Select **Last opened** to start it again. If its executable has changed or is missing, the shortcut opens **Review**.
+
+### System tray
+
+Right-click the tray icon to create or start a profile. **Start** keeps the manager in the tray. **Running profiles** shows active profiles and their monitored usage. Select one to see its details, or use **Stop** to choose a profile and confirm before stopping it. The menu hides groups with no available profiles.
+
+Toggle **Do not disturb** to silence reset alerts. Change the usage periods and profile name visibility in **Settings**.
 
 ## Local development
 

@@ -1,34 +1,68 @@
+import languages from '../../src/locales/languages.json' with {type:'json'}
 import {expect,test,type Page} from '@playwright/test'
-async function desktop(page:Page,locked=false){
- await page.addInitScript(locked=>{
- let profiles:any[]=[],readings=0,custom:string|undefined
+async function desktop(page:Page,locked=false,profileCount=0){
+ await page.addInitScript(({locked,profileCount})=>{
+ let profiles:any[]=Array.from({length:profileCount},(_,i)=>({
+   name:'Profile '+(i+1),id:String(i),app:'Codex',status:'Stopped',created:i,revision:1,
+   executable:'D:\\Custom\\ChatGPT.exe',hash:'C'.repeat(64),route:{kind:'System'},path:'D:\\test',color:'#171717',arguments:[]
+ }))
+ let readings=0,custom:string|undefined
  Object.assign(window,{isTauri:true,__TAURI_INTERNALS__:{metadata:{currentWindow:{label:'main'}},
- transformCallback:()=>1,invoke:async(cmd:string,data:any)=>{
+ transformCallback:(callback:unknown)=>callback,invoke:async(cmd:string,data:any)=>{
+ if(cmd==='plugin:event|listen'&&data.event==='tray-action'){
+   (window as any).trayAction=(payload:string)=>data.handler({payload})
+   return 1
+ }
+ if(cmd==='desktop_info'&&locked&&!(window as any).released)return {busy:true,owner:'existing'}
  if(cmd==='desktop_info')return {version:'0.1.0',cpu:'x86_64',storage:'<b>test</b>'}
  if(cmd==='plugin:window|toggle_maximize')(window as any).maximized=!(window as any).maximized
  if(cmd==='plugin:window|is_maximized')return !!(window as any).maximized
  if(cmd==='plugin:window|minimize')(window as any).minimized=true
  if(cmd!=='api')return 1
  const {action,input}=data
+ if(locked&&!(window as any).released){
+   const w=window as any
+   ;(w.requests??=[]).push({action,input})
+   if(action==='quit_other')return !w.unavailable
+   if(action==='close_window')return
+   throw 'Workspace unavailable'
+ }
  if(action==='hide')(window as any).hiddenToTray=true
+ if(action==='show')(window as any).hiddenToTray=false
+ if(action==='tray_readings'){(window as any).tray=input;return}
  if(action==='open_repository'){(window as any).repository=input;return}
  if(action==='connections')return {items:[],custom}
  if(action==='pick')return 'D:\\Network\\xray.exe'
  if(action==='xray'){custom=input.path;return}
- if(action==='list'&&locked&&!(window as any).released)throw 'Another copy of OpenSwitch is using these profiles. Open it from the system tray.'
- if(action==='list')return {profiles,revision:1}
+ if(action==='list')return {profiles:structuredClone(profiles),revision:1}
  if(action==='discover')return [{app:'Chrome',path:'D:\\Foo\\Chrome.exe'},{app:'Codex',path:'D:\\Foo\\ChatGPT.exe'}]
  if(action==='usage_review')return {hash:'D'.repeat(64),path:'D:\\Foo\\resources\\codex.exe'}
  if(action==='usage_read')return {windows:[{bucket:'codex',secondary:false,used:readings++%2?4:40,minutes:300}]}
- if(action==='inspect')return 'C'.repeat(64)
- if(action==='environment')return ''
- if(action==='save'){const id=input.id??'abc';profiles=[{...input,id,browser:input.app==='Chrome'?id:null,revision:1,path:'D:\\test',created:1,status:'Stopped'}];return id}
- if(action==='launch'||action==='stop'){profiles[0].status=action==='launch'?'Running':'Stopped';profiles[0].run=action==='launch'?'r1':undefined}
+ if(action==='inspect')return (window as any).changed?'D'.repeat(64):'C'.repeat(64)
+ const target=profiles.find(p=>p.id===input.id)
+ if(action==='environment'){
+   if((window as any).unreadable)throw 'Windows could not access protected data'
+   return target.environment??''
+ }
+ if(action==='save'){
+   if((window as any).saveError)throw 'Profile changed. Reopen settings.'
+   if(input.revision!==(target?.revision??0))throw 'Unexpected revision'
+   const id=input.id??'abc'
+   const saved={...input,id,browser:input.app==='Chrome'?id:null,revision:input.revision+1,path:'D:\\test',created:target?.created??1,status:'Stopped'}
+   if(target)Object.assign(target,saved)
+   else profiles.push(saved)
+   return id
+ }
+ if(action==='launch'||action==='stop'){
+   if((window as any).launchError)throw 'Application exited immediately'
+   target.status=action==='launch'?'Running':'Stopped'
+   target.run=action==='launch'?'r1':undefined
+ }
  if(action==='delete'){if(input.erase)throw new Error('unexpected data wipe');profiles=[]}
- if(action==='history')return [{id:'abc',action:'created',at:123456}]
+ if(action==='history')return (window as any).historyEvents??[{id:'abc',action:'created',at:123456}]
  }
  }})
- },locked)
+ },{locked,profileCount})
  await page.goto('/')
 }
 test('declines access without desktop IPC',async({page})=>{
@@ -36,6 +70,58 @@ test('declines access without desktop IPC',async({page})=>{
  await expect(page.getByRole('alert')).toContainText('Windows app')
  await page.getByRole('button',{name:'Retry'}).click()
  await expect(page.getByRole('alert')).toBeVisible()
+})
+test('tray shortcuts start in the background, show running profiles and confirm stops',async({page})=>{
+ await desktop(page,false,2)
+ const tray=()=>page.evaluate(()=>(window as any).tray)
+ const choose=(action:string)=>page.evaluate(value=>(window as any).trayAction(value),action)
+ await expect.poll(async()=>(await tray())?.rows.length).toBe(2)
+ expect((await tray()).rows[1]).toMatchObject({label:'Codex · Profile 2',running:false,id:'1'})
+ await page.getByRole('button',{name:'Close to tray'}).click()
+ await choose('start-1')
+ await expect.poll(async()=>(await tray()).rows[1].running).toBe(true)
+ expect(await page.evaluate(()=>(window as any).hiddenToTray)).toBe(true)
+ await choose('profile-1')
+ await expect(page.getByRole('region',{name:'Selected profile'})).toContainText('Profile 2')
+ await choose('stop-1')
+ const dialog=page.getByRole('dialog')
+ await expect(dialog).toContainText('Stop Profile 2?')
+ await dialog.getByRole('button',{name:'Cancel'}).click()
+ expect((await tray()).rows[1].running).toBe(true)
+ await choose('stop-1')
+ await dialog.getByRole('button',{name:'Stop'}).click()
+ await expect.poll(async()=>(await tray()).rows[1].running).toBe(false)
+ await choose('start-0')
+ await expect.poll(async()=>(await tray()).rows[0].running).toBe(true)
+ await page.evaluate(async()=>{
+   Object.defineProperty(document,'visibilityState',{configurable:true,value:'hidden'})
+   await (window as any).__TAURI_INTERNALS__.invoke('api',{action:'stop',input:{id:'0'}})
+ })
+ await expect.poll(async()=>(await tray()).rows[0].running,{timeout:8000}).toBe(false)
+ await page.evaluate(()=>Reflect.deleteProperty(document,'visibilityState'))
+ await choose('new')
+ await expect(page.getByRole('dialog',{name:'New profile'})).toBeVisible()
+ await page.keyboard.press('Escape')
+ await choose('quit')
+ await expect(dialog).toContainText('Quit OpenSwitch?')
+ await dialog.getByRole('button',{name:'Cancel'}).click()
+})
+test('tray respects hidden names, syncs quiet mode and shows launch failures',async({page})=>{
+ await page.addInitScript(()=>localStorage.setItem('openswitch.tray.names','hidden'))
+ await desktop(page,false,2)
+ const choose=(action:string)=>page.evaluate(value=>(window as any).trayAction(value),action)
+ await expect.poll(()=>page.evaluate(()=>(window as any).tray?.rows.map((row:any)=>row.label)))
+   .toEqual(['Codex #1','Codex #2'])
+ await choose('mute')
+ await expect.poll(()=>page.evaluate(()=>(window as any).tray.dnd)).toBe(true)
+ await choose('settings')
+ await expect(page.getByRole('checkbox',{name:'Do not disturb'})).toBeChecked()
+ await page.getByRole('checkbox',{name:'Do not disturb'}).click()
+ await expect.poll(()=>page.evaluate(()=>(window as any).tray.dnd)).toBe(false)
+ await page.evaluate(()=>{(window as any).launchError=true;(window as any).hiddenToTray=true})
+ await choose('start-0')
+ await expect(page.getByRole('alert')).toContainText('Application exited immediately')
+ expect(await page.evaluate(()=>(window as any).hiddenToTray)).toBe(false)
 })
 test('renders desktop metadata without injecting markup',async({page})=>{
  await desktop(page)
@@ -95,11 +181,250 @@ test('create, filter, launch, stop and remove while retaining files',async({page
  await page.getByRole('dialog').getByRole('button',{name:'Delete'}).click()
  await expect(page.getByText('Create your first profile')).toBeVisible()
 })
+test('profile details stay beside a long list when resizing and scrolling',async({page})=>{
+ await desktop(page,false,24)
+ const panel=page.getByRole('region',{name:'Selected profile'})
+ const view=page.getByRole('region',{name:'Profiles content'})
+ const row=(n:number)=>page.getByRole('button',{name:new RegExp('^Profile '+n+' ')})
+ await expect(panel.getByText('Profile 1',{exact:true})).toBeVisible()
+ for(const width of [1220,890]){
+   await page.setViewportSize({width,height:620})
+   const first=(await row(1).boundingBox())!
+   expect((await panel.boundingBox())!.x).toBeGreaterThan(first.x+first.width)
+   await expect(panel).toBeInViewport({ratio:1})
+   expect(await view.evaluate(e=>e.scrollWidth<=e.clientWidth)).toBe(true)
+ }
+ await page.screenshot({path:'.local/profiles-compact.png',animations:'disabled'})
+ await row(20).click()
+ await expect(panel.getByText('Profile 20')).toBeInViewport()
+ await expect(panel.getByRole('button',{name:'Edit'})).toBeInViewport()
+ await page.screenshot({path:'.local/profiles-scrolled.png',animations:'disabled'})
+ await panel.getByRole('button',{name:'Additional info'}).click()
+ await expect(panel).toBeInViewport({ratio:1})
+ await panel.press('End')
+ await expect(panel.getByText('Data folder')).toBeInViewport()
+ await expect(row(20)).toBeInViewport()
+})
+test('one group arrow toggles both Codex profiles and the close button only hides details',async({page})=>{
+ await desktop(page,false,2)
+ const panel=page.getByRole('region',{name:'Selected profile'})
+ const group=page.getByRole('button',{name:/^Codex 2$/})
+ const first=page.getByRole('button',{name:/^Profile 1 /})
+ const second=page.getByRole('button',{name:/^Profile 2 /})
+ await expect(group).toHaveAttribute('aria-expanded','true')
+ await expect(group.locator('.lucide-chevron-up')).toBeVisible()
+ await expect(first).not.toHaveAttribute('aria-expanded')
+ await expect(second.locator('svg')).toHaveCount(0)
+ await group.click()
+ await expect(group).toHaveAttribute('aria-expanded','false')
+ await expect(group.locator('.lucide-chevron-down')).toBeVisible()
+ await expect(first).toBeHidden()
+ await expect(second).toBeHidden()
+ await expect(panel).toHaveCount(0)
+ await group.press('Enter')
+ await expect(first).toBeVisible()
+ await expect(second).toBeVisible()
+ await first.click()
+ const width=(await first.boundingBox())!.width
+ await panel.getByRole('button',{name:'Close',exact:true}).click()
+ await expect(panel).toHaveCount(0)
+ await expect(first).toBeFocused()
+ await expect(group).toHaveAttribute('aria-expanded','true')
+ expect((await first.boundingBox())!.width).toBeGreaterThan(width)
+ await page.getByRole('button',{name:'Refresh',exact:true}).click()
+ await expect(panel).toHaveCount(0)
+ await second.click()
+ await expect(panel.getByText('Profile 2')).toBeVisible()
+ await second.press('Enter')
+ await expect(panel.getByText('Profile 2')).toBeVisible()
+ await expect(first).toBeVisible()
+})
+test('edit profile keeps a draft across sidebar tabs and saves without starting',async({page})=>{
+ await page.setViewportSize({width:890,height:620})
+ await desktop(page,false,1)
+ const button=(name:string)=>page.getByRole('button',{name,exact:true})
+ const dialog=page.getByRole('dialog',{name:'Edit profile'})
+ const tab=(name:string)=>dialog.getByRole('tab',{name,exact:true})
+ await button('Edit').click()
+ await expect(dialog.getByRole('tablist')).toHaveAttribute('aria-orientation','vertical')
+ await expect(dialog.getByLabel('Profile name')).toHaveCSS('font-family',/^"Outfit Variable"/)
+ await expect(tab('Profile details')).toHaveAttribute('aria-selected','true')
+ await expect(button('Continue')).toHaveCount(0)
+ await expect(button('Save & Launch')).toBeInViewport()
+ await expect(dialog.getByLabel('Profile name')).toHaveValue('Profile 1')
+ await page.screenshot({path:'.local/edit-profile.png',animations:'disabled'})
+ await dialog.getByLabel('Profile name').fill('Studio')
+ await dialog.getByLabel('Profile color').fill('#358ad6')
+ await dialog.getByLabel('Launch arguments').fill('--verbose')
+ await tab('Environment variables').click()
+ await dialog.getByRole('textbox',{name:'Environment variables'}).fill('KEY=sentinel')
+ await tab('Network').click()
+ await dialog.getByLabel('Network route').click()
+ await page.getByRole('option',{name:/SOCKS5/}).click()
+ await dialog.getByLabel('Proxy address').fill('http://localhost:8080')
+ await tab('Profile details').click()
+ await expect(dialog.getByLabel('Profile name')).toHaveValue('Studio')
+ await button('Save').click()
+ await expect(dialog).toHaveCount(0)
+ await expect(button('Start')).toBeEnabled()
+ const row=page.getByRole('button',{name:/^Studio Stopped/})
+ const panel=page.getByRole('region',{name:'Selected profile'})
+ for(const container of [row,panel]){
+   const dot=container.locator('[data-slot="profile-color"]')
+   await expect(dot).toHaveCSS('background-color','rgb(53, 138, 214)')
+   const circle=(await dot.boundingBox())!
+   const name=(await container.getByText('Studio',{exact:true}).boundingBox())!
+   expect(circle.x+circle.width).toBeLessThan(name.x)
+ }
+ await page.screenshot({path:'.local/profile-color.png',animations:'disabled'})
+ await button('Actions for Studio').first().click()
+ await page.getByRole('menuitem',{name:'Edit profile'}).click()
+ await expect(dialog.getByLabel('Launch arguments')).toHaveValue('--verbose')
+ await tab('Network').click()
+ await expect(dialog.getByLabel('Proxy address')).toHaveValue('http://localhost:8080')
+ await tab('Environment variables').click()
+ await expect(dialog.getByRole('textbox',{name:'Environment variables'})).toHaveValue('KEY=sentinel')
+ await button('Cancel').click()
+})
+test('save and launch validates all tabs and starts only the edited profile after saving',async({page})=>{
+ await desktop(page,false,2)
+ const button=(name:string)=>page.getByRole('button',{name,exact:true})
+ await button('Actions for Profile 2').click()
+ await page.getByRole('menuitem',{name:'Edit profile'}).click()
+ await page.getByLabel('Profile name').fill(' ')
+ await page.getByRole('tab',{name:'Network'}).click()
+ await button('Save & Launch').click()
+ await expect(page.getByRole('alert')).toContainText('Enter a profile name')
+ await page.getByLabel('Profile name').fill('Updated')
+ await page.evaluate(()=>{(window as any).saveError=true})
+ await button('Save & Launch').click()
+ await expect(page.getByRole('alert')).toContainText('Profile changed')
+ await expect(page.getByLabel('Profile name')).toHaveValue('Updated')
+ await page.evaluate(()=>{(window as any).saveError=false})
+ await button('Save & Launch').click()
+ await expect(page.getByRole('button',{name:/^Updated Running/})).toBeVisible()
+ await expect(page.getByRole('button',{name:/^Profile 1 Stopped/})).toBeVisible()
+})
+test('a failed launch keeps the saved changes and allows a retry',async({page})=>{
+ await desktop(page,false,1)
+ await page.evaluate(()=>{(window as any).launchError=true})
+ await page.getByRole('button',{name:'Edit',exact:true}).click()
+ await page.getByLabel('Profile name').fill('Saved')
+ await page.getByRole('button',{name:'Save & Launch'}).click()
+ await expect(page.getByRole('dialog')).toHaveCount(0)
+ await expect(page.getByRole('alert')).toContainText('Application exited immediately')
+ await expect(page.getByRole('button',{name:/^Saved Stopped/})).toBeVisible()
+ await expect(page.getByRole('button',{name:'Start',exact:true})).toBeEnabled()
+})
+test('unreadable environment values require confirmation even when saving from another tab',async({page})=>{
+ await desktop(page,false,1)
+ await page.evaluate(()=>{(window as any).unreadable=true})
+ await page.getByRole('button',{name:'Edit',exact:true}).click()
+ const save=page.getByRole('button',{name:'Save',exact:true})
+ await expect(page.getByRole('checkbox')).toBeVisible()
+ await expect(save).toBeDisabled()
+ await page.getByRole('tab',{name:'Network'}).click()
+ await save.click()
+ await expect(page.getByRole('checkbox')).toBeVisible()
+ await page.getByRole('checkbox').check()
+ await save.click()
+ await expect(page.getByRole('dialog')).toHaveCount(0)
+})
+test('an executable changed during editing must be approved before launch',async({page})=>{
+ await desktop(page,false,1)
+ const button=(name:string)=>page.getByRole('button',{name,exact:true})
+ await button('Edit').click()
+ await page.getByLabel('Profile name').fill('Updated')
+ await page.evaluate(()=>{(window as any).changed=true})
+ await button('Save & Launch').click()
+ await expect(page.getByRole('tab',{name:'Application'})).toHaveAttribute('aria-selected','true')
+ await expect(button('Save')).toBeDisabled()
+ await expect(button('Save & Launch')).toBeDisabled()
+ await button('Use this version').click()
+ await button('Save & Launch').click()
+ await expect(page.getByRole('button',{name:/^Updated Running/})).toBeVisible()
+})
+test('file changes are reviewed directly from the affected profile',async({page})=>{
+ await desktop(page,false,1)
+ await expect(page.getByRole('button',{name:'Start',exact:true})).toBeEnabled()
+ await page.evaluate(()=>{(window as any).changed=true})
+ await page.getByRole('button',{name:'Refresh',exact:true}).click()
+ await expect(page.getByText('Application file · Changed')).toBeVisible()
+ await expect(page.getByRole('button',{name:'Start',exact:true})).toHaveCount(0)
+ await page.getByRole('button',{name:'Review',exact:true}).click()
+ await expect(page.getByRole('heading',{name:'Edit profile'})).toBeVisible()
+ await expect(page.getByRole('tab',{name:'Application'})).toHaveAttribute('aria-selected','true')
+ await expect(page.getByRole('button',{name:'Use this version'})).toBeVisible()
+ await expect(page.getByRole('button',{name:'Save & Launch'})).toBeDisabled()
+ await page.getByRole('button',{name:'Use this version'}).click()
+ await page.getByRole('button',{name:'Save',exact:true}).click()
+ await expect(page.getByRole('button',{name:'Start',exact:true})).toBeEnabled()
+})
+test('overview shows the idle illustration only when no profiles are running',async({page})=>{
+ await desktop(page,false,1)
+ const button=(name:string)=>page.getByRole('button',{name,exact:true})
+ await button('Overview').click()
+ const empty=page.locator('[data-slot="empty"]').filter({hasText:'No profiles are running'})
+ await expect(empty.locator('[data-slot="empty-icon"] svg').first()).toBeVisible()
+ await expect(empty.getByRole('button')).toHaveCount(0)
+ await empty.screenshot({path:'.local/idle-profiles-dark.png',animations:'disabled'})
+ await button('Profiles').click()
+ await button('Start').click()
+ await expect(button('Stop')).toBeVisible()
+ await button('Overview').click()
+ await expect(empty).toHaveCount(0)
+ await expect(page.getByRole('button',{name:/Profile 1 · Codex/})).toBeVisible()
+})
+test('overview reopens the last available profile, ignoring later edits, stops and removed profiles',async({page})=>{
+ await desktop(page,false,2)
+ await page.evaluate(()=>{(window as any).historyEvents=[
+   {id:'0',action:'updated',at:7},{id:'removed',action:'started',at:6},
+   {id:'0',action:'stopped',at:5},{id:'1',action:'started',at:4},{id:'0',action:'started',at:3}
+ ]})
+ await page.getByRole('button',{name:'Overview',exact:true}).click()
+ const shortcut=page.getByRole('button',{name:/Last opened.*Codex.*Profile 2.*Start/})
+ await expect(shortcut).toBeEnabled()
+ await expect(shortcut).toHaveCSS('font-family',/^"Outfit Variable"/)
+ await expect(page.getByRole('heading',{name:'Overview'})).toHaveCSS('font-family',/^"Outfit Variable"/)
+ const byline=page.getByText('By Abdellah EL IDRISSI',{exact:true})
+ await expect(byline).toBeVisible()
+ await page.evaluate(()=>document.fonts.ready)
+ expect(await page.evaluate(()=>Array.from(document.fonts).some(face=>face.family.includes('Outfit')&&face.status==='loaded'))).toBe(true)
+ await page.screenshot({path:'.local/overview-last.png',animations:'disabled'})
+ const toggle=page.getByRole('button',{name:'Toggle sidebar'})
+ await toggle.click()
+ await expect(byline).toBeHidden()
+ await toggle.click()
+ await expect(byline).toBeVisible()
+ await shortcut.click()
+ await expect(page.getByRole('button',{name:/Profile 2 · Codex/})).toBeVisible()
+ await expect(shortcut).toHaveCount(0)
+})
+test('overview sends a changed last executable to review',async({page})=>{
+ await desktop(page,false,1)
+ await page.evaluate(()=>{
+   (window as any).historyEvents=[{id:'0',action:'started',at:3}]
+   ;(window as any).changed=true
+ })
+ await page.getByRole('button',{name:'Overview',exact:true}).click()
+ await page.getByRole('button',{name:/Last opened.*Review/}).click()
+ await expect(page.getByRole('button',{name:'Use this version'})).toBeVisible()
+})
 test('six adapters and narrow screens',async({page})=>{
  await page.setViewportSize({width:890,height:620})
- await desktop(page)
+ await desktop(page,false,2)
  await page.getByRole('button',{name:'Applications',exact:true}).click()
+ await expect(page.getByRole('button',{name:'Compatibility'})).toHaveCount(0)
+ const apps=page.getByRole('region',{name:'Applications content'})
+ await expect(apps.getByText('D:\\Foo\\ChatGPT.exe')).toBeVisible()
+ await expect(apps).not.toContainText(/Profile [12]|Profiles:|Custom/)
  await expect(page.getByRole('button',{name:'Add profile'})).toHaveCount(6)
+ const counts=apps.locator('[data-slot="card-footer"] button + [data-slot="badge"]')
+ await expect(counts).toHaveCount(1)
+ const status=apps.locator('[data-slot="card"]').filter({hasText:'Codex'}).locator('[data-slot="card-header"] [data-slot="badge"]')
+ const rightEdge=({x,width}:{x:number,width:number})=>x+width
+ expect(rightEdge((await counts.boundingBox())!)).toBeCloseTo(rightEdge((await status.boundingBox())!),0)
+ await expect(apps.locator('[data-slot="card"]').filter({hasText:'Codex'}).locator('[data-slot="card-footer"] [data-slot="badge"]')).toHaveText('Profiles 2')
  await expect(page.getByText('Google Chrome')).toBeVisible()
  const logos=page.locator('img[data-app]')
  await expect(logos).toHaveCount(6)
@@ -138,6 +463,7 @@ test('approve the helper, show remaining limits, report a reset and disable moni
  await expect(page.getByRole('dialog')).toContainText('codex.exe')
  await button('Approve helper').click()
  await expect(page.getByText('60%',{exact:true})).toBeVisible()
+ await expect.poll(()=>page.evaluate(()=>(window as any).tray.rows[0].usage)).toContain('5h 60%')
  await button('Check usage').click()
  await expect(page.getByText('96%',{exact:true})).toBeVisible()
  await button('Dismiss').click()
@@ -185,6 +511,7 @@ test('dark by default, opaque alert hints, remembered theme and workspace shortc
  await expect(page.locator('html')).toHaveClass(/light/)
  await button('Workspace').click()
  await expect(page.getByRole('heading',{name:'Overview'})).toBeVisible()
+ await page.locator('[data-slot="empty"]').screenshot({path:'.local/idle-profiles-light.png',animations:'disabled'})
  await button('Workspace menu').click()
  await expect(page.getByRole('menuitem',{name:'Hide to tray'})).toBeVisible()
 })
@@ -244,13 +571,54 @@ test('long Windows paths wrap in expanded details at compact and desktop widths'
  await page.getByText('Private',{exact:true}).click()
  await expect(panel.getByText('Private')).toBeVisible()
  await expect(more).toHaveAttribute('aria-expanded','false')
+ await page.getByRole('button',{name:'Codex 1'}).click()
+ await expect(page.getByText('Work',{exact:true})).toBeHidden()
+ await expect(page.getByRole('button',{name:'Claude 1'})).toHaveAttribute('aria-expanded','true')
+ await expect(panel.getByText('Private')).toBeVisible()
+ await page.screenshot({path:'.local/profile-groups.png',animations:'disabled'})
 })
 
-test('a busy store does not look empty and the warning clears on recovery',async({page})=>{
+test('storage failures offer retry and close without a quit request',async({page})=>{
+ await page.addInitScript(()=>{
+   Object.assign(window,{isTauri:true,__TAURI_INTERNALS__:{invoke:async(cmd:string)=>{
+     if(cmd==='desktop_info')throw 'Invalid catalog'
+   }}})
+ })
+ await page.goto('/')
+ await expect(page.getByRole('alert')).toHaveText('Invalid catalog')
+ await expect(page.getByRole('button',{name:'Quit other copy'})).toHaveCount(0)
+ await expect(page.getByRole('button',{name:'Retry'})).toBeVisible()
+ await expect(page.getByRole('button',{name:'Close'})).toBeVisible()
+})
+
+test('a second launch only offers to quit the other copy or close this window',async({page})=>{
+ await page.setViewportSize({width:500,height:320})
  await desktop(page,true)
+ await expect(page.getByRole('heading',{name:'OpenSwitch is already running'})).toBeVisible()
+ await expect(page.getByText(/Save your work first/)).toBeVisible()
+ await expect(page.getByRole('button',{name:'New profile'})).toHaveCount(0)
+ await expect(page.locator('aside')).toHaveCount(0)
+ await page.screenshot({path:'.local/already-running.png'})
+ await page.getByRole('button',{name:'Close this window'}).click()
+ expect(await page.evaluate(()=>(window as any).requests)).toEqual([{action:'close_window',input:{}}])
+})
+
+test('quit other copy waits for the catalog before starting the workspace',async({page})=>{
+ await desktop(page,true)
+ await page.getByRole('button',{name:'Quit other copy'}).click()
+ await expect(page.getByRole('button',{name:'Working…'})).toBeDisabled()
+ expect(await page.evaluate(()=>(window as any).requests)).toEqual([{action:'quit_other',input:{owner:'existing'}}])
+ await page.evaluate(()=>{(window as any).released=true})
+ await expect(page.getByText('Create your first profile')).toBeVisible()
+ await expect(page.getByRole('button',{name:'New profile'})).toBeEnabled()
+})
+
+test('a copy without quit support can be closed from the tray to continue',async({page})=>{
+ await desktop(page,true)
+ await page.evaluate(()=>{(window as any).unavailable=true})
+ await page.getByRole('button',{name:'Quit other copy'}).click()
  await expect(page.getByRole('alert')).toContainText('system tray')
- await expect(page.getByText('Create your first profile')).toHaveCount(0)
- await expect(page.getByRole('button',{name:'New profile'})).toBeDisabled()
+ await expect(page.getByRole('button',{name:'Close this window'})).toBeEnabled()
  await page.evaluate(()=>{(window as any).released=true})
  await expect(page.getByText('Create your first profile')).toBeVisible({timeout:8000})
  await expect(page.getByText('Cannot open profiles')).toHaveCount(0)
@@ -307,4 +675,85 @@ test('window controls, keyboard outlines and flat surfaces in both themes',async
  await button('Workspace menu').click()
  await expect(page.getByRole('menu')).toBeVisible()
  await flat()
+})
+
+test('every tab uses ScrollArea, Settings fills the page and its links stack',async({page})=>{
+ await page.setViewportSize({width:1810,height:640})
+ await desktop(page)
+ const button=(name:string)=>page.getByRole('button',{name,exact:true})
+ for(const tab of ['Overview','Profiles','Applications','Activity','Settings']){
+   await button(tab).click()
+   const viewport=page.getByRole('region',{name:tab+' content'})
+   await expect(viewport).toHaveAttribute('data-slot','scroll-area-viewport')
+   await expect(viewport).toHaveCSS('scrollbar-width','none')
+   expect(await viewport.evaluate(e=>e.scrollWidth<=e.clientWidth)).toBe(true)
+ }
+ const view=page.getByRole('region',{name:'Settings content'})
+ const appearance=view.locator('[data-slot=card]').first()
+ await expect(appearance.getByText('Appearance',{exact:true})).toBeVisible()
+ await expect(appearance.getByText('Choose the language and theme for OpenSwitch.')).toBeVisible()
+ const widths=await view.evaluate(el=>{
+   const page=el.querySelector('h1')!.parentElement!.parentElement!
+   return [page.clientWidth,...Array.from(el.querySelectorAll('[data-slot=card]'),card=>card.getBoundingClientRect().width)]
+ })
+ expect(widths).toHaveLength(4)
+ expect(widths[0]).toBeGreaterThan(1400)
+ expect(widths.every(w=>Math.abs(w-widths[0])<2)).toBe(true)
+ await view.hover()
+ await expect(page.locator('[data-slot=scroll-area-thumb]')).toBeVisible()
+ await view.focus()
+ await page.keyboard.press('End')
+ await expect.poll(()=>view.evaluate(e=>e.scrollTop)).toBeGreaterThan(100)
+ const about=button('About us'),repo=page.getByRole('button',{name:/GitHub Repository/})
+ await expect(repo).toBeInViewport()
+ const a=(await about.boundingBox())!,b=(await repo.boundingBox())!
+ expect(b.y).toBeGreaterThanOrEqual(a.y+a.height)
+ expect(b.x).toBe(a.x)
+ await about.click()
+ await expect(page.getByRole('dialog')).not.toContainText(/Architecture|x86_64/)
+ await page.keyboard.press('Escape')
+ await page.setViewportSize({width:890,height:620})
+ await button('Profiles').click()
+ await button('New profile').click()
+ await button('Continue').click()
+ const fields=page.getByRole('region',{name:'Profile fields'})
+ await expect(fields).toBeVisible()
+ await expect(fields.getByLabel('Profile name')).toBeVisible()
+ await expect(button('Continue')).toBeInViewport()
+ await expect.poll(()=>fields.evaluate(e=>e.scrollHeight>e.clientHeight)).toBe(true)
+ await fields.hover()
+ await page.mouse.wheel(0,500)
+ await expect.poll(()=>fields.evaluate(e=>e.scrollTop)).toBeGreaterThan(0)
+ await expect(button('Continue')).toBeInViewport()
+})
+
+test('switches languages in place, preserves settings and restores direction on startup',async({page})=>{
+ await desktop(page)
+ await page.getByRole('button',{name:'Settings',exact:true}).click()
+ const root=page.locator('html')
+ const picker=page.locator('#language')
+ await picker.click()
+ const dialog=page.getByRole('dialog')
+ await expect(dialog.locator('button[aria-pressed]')).toHaveCount(languages.length)
+ await dialog.getByRole('searchbox').fill('Arabic')
+ await dialog.getByRole('button',{name:/العربية/}).click()
+ await expect(root).toHaveAttribute('lang','ar')
+ await expect(root).toHaveAttribute('dir','rtl')
+ await expect(picker).toContainText('العربية')
+ await expect(page.locator('#dark-mode')).toBeChecked()
+ await page.reload()
+ await expect(root).toHaveAttribute('lang','ar')
+ await expect(root).toHaveAttribute('dir','rtl')
+ await page.locator('aside button[title]').last().click()
+ await picker.click()
+ await dialog.getByRole('searchbox').fill('日本語')
+ await dialog.getByRole('button',{name:/日本語/}).click()
+ await expect(root).toHaveAttribute('lang','ja')
+ await expect(root).toHaveAttribute('dir','ltr')
+ await expect(picker).toContainText('日本語')
+ await expect(dialog).toHaveCount(0)
+ await picker.click()
+ await dialog.getByRole('button',{name:/English/}).click()
+ await expect(page.getByRole('heading',{name:'Settings'})).toBeVisible()
+ await expect(root).toHaveAttribute('lang','en')
 })

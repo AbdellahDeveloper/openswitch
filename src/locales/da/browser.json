@@ -1,0 +1,11 @@
+{
+  "accepted": "Chrome accepterede linket",
+  "pairing": "Browserparring",
+  "match": "Match en Chrome profil ved navn og netværksrute.",
+  "open": "Åbn link i Chrome",
+  "start": "Start de linkede profiler for at åbne en fane.",
+  "newTab": "Åbn en ny fane",
+  "privacy": "OpenSwitch gemmer ikke adressen. Chrome kan optage det i historien.",
+  "address": "Webadresse",
+  "openTab": "Åbn fanen"
+}

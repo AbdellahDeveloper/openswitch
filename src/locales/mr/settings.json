@@ -1,0 +1,14 @@
+{
+  "appearance": "स्वरूप",
+  "appearanceHint": "OpenSwitch साठी भाषा आणि थीम निवडा.",
+  "dark": "गडद मोड",
+  "about": "आमच्याबद्दल",
+  "repository": "GitHub भांडार (मुक्त स्रोत!)",
+  "version": "आवृत्ती {version}",
+  "description": "Windows वर एकापेक्षा जास्त खाती शेजारी चालवा. प्रत्येक प्रोफाइलची स्वतःची फाइल्स, सेटिंग्ज आणि नेटवर्क प्राधान्ये असतात.",
+  "credits": "{heart} बाय {author} सह बिल्ट",
+  "storage": "स्थानिक स्टोरेज",
+  "trayOpen": "OpenSwitch उघडा",
+  "traySettings": "प्रदर्शन आणि सूचना...",
+  "trayQuit": "सोडा OpenSwitch…"
+}

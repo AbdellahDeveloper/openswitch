@@ -1,0 +1,11 @@
+{
+  "accepted": "Chrome a acceptat linkul",
+  "pairing": "Împerecherea browserului",
+  "match": "Potriviți un profil Chrome după nume și rută de rețea.",
+  "open": "Deschide linkul în Chrome",
+  "start": "Porniți profilurile conectate pentru a deschide o filă.",
+  "newTab": "Deschideți o filă nouă",
+  "privacy": "OpenSwitch nu salvează adresa. Chrome îl poate înregistra în istorie.",
+  "address": "Adresa web",
+  "openTab": "Deschide fila"
+}

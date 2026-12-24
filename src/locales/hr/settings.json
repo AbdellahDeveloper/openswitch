@@ -1,0 +1,14 @@
+{
+  "appearance": "Izgled",
+  "appearanceHint": "Odaberite jezik i temu za OpenSwitch.",
+  "dark": "Tamni način rada",
+  "about": "O nama",
+  "repository": "GitHub Repozitorij (Otvoreni kod!)",
+  "version": "Verzija {version}",
+  "description": "Pokrenite više računa jedan pored drugog na Windows. Svaki profil ima vlastite datoteke, postavke i mrežne postavke.",
+  "credits": "Sagradio {heart} {author}",
+  "storage": "Lokalna pohrana",
+  "trayOpen": "Otvori OpenSwitch",
+  "traySettings": "Prikaz i upozorenja…",
+  "trayQuit": "Odustani OpenSwitch…"
+}

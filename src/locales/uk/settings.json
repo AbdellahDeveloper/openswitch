@@ -1,0 +1,14 @@
+{
+  "appearance": "Вигляд",
+  "appearanceHint": "Виберіть мову й тему OpenSwitch.",
+  "dark": "Темний режим",
+  "about": "Про нас",
+  "repository": "GitHub Репозиторій (з відкритим кодом!)",
+  "version": "Версія {version}",
+  "description": "Керуйте кількома обліковими записами поруч на Windows. Кожен профіль має власні файли, налаштування та параметри мережі.",
+  "credits": "Створено з {heart} {author}",
+  "storage": "Локальне сховище",
+  "trayOpen": "Відкрити OpenSwitch",
+  "traySettings": "Дисплей і сповіщення…",
+  "trayQuit": "Вийти з OpenSwitch…"
+}

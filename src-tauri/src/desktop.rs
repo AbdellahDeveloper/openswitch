@@ -19,6 +19,33 @@ pub struct Desktop {
     bridges: std::collections::HashMap<Uuid, Option<String>>,
 }
 pub type State = Arc<Mutex<Desktop>>;
+
+pub fn start(app: &tauri::AppHandle, root: &Path) -> Result<bool> {
+    let state = app.state::<State>();
+    let mut manager = state.lock().map_err(|_| "Manager state unavailable")?;
+    if manager.store.is_some() {
+        return Ok(true);
+    }
+    let Some(store) = Store::try_open(root.to_owned())? else {
+        return Ok(false);
+    };
+    tray(app).map_err(err)?;
+    let app = app.clone();
+    crate::instance::listen(&store, move || {
+        let state = app.state::<State>();
+        let Ok(mut manager) = state.lock() else {
+            return false;
+        };
+        if manager.handle("quit", Value::Null).is_err() {
+            return false;
+        }
+        app.exit(0);
+        true
+    });
+    manager.store = Some(store);
+    Ok(true)
+}
+
 impl Desktop {
     fn listen(&mut self, state: &State, id: Uuid, run: Uuid) {
         if self.bridges.contains_key(&run) {
@@ -61,11 +88,7 @@ impl Desktop {
         if action == "quit" && self.store.is_none() {
             return Ok(Value::Null);
         }
-        let root = openswitch::store_root()?;
-        if self.store.is_none() {
-            self.store = Some(Store::open(root)?)
-        }
-        let s = self.store.as_mut().unwrap();
+        let s = self.store.as_mut().ok_or("Manager closed")?;
         let rt = &mut self.runs;
         let id = || {
             input["id"]
@@ -292,48 +315,147 @@ fn usage_request(state: &State, input: &Value, review: bool) -> Result<Value> {
     }
     Ok(result)
 }
+fn tray_text(value: &Value, fallback: &str) -> String {
+    value
+        .as_str()
+        .map(str::trim)
+        .filter(|text| !text.is_empty())
+        .unwrap_or(fallback)
+        .chars()
+        .filter(|c| !c.is_control())
+        .take(128)
+        .collect()
+}
+
+fn workspace_menu(
+    app: &tauri::AppHandle,
+    input: &Value,
+) -> tauri::Result<(tauri::menu::Menu<tauri::Wry>, String)> {
+    use tauri::menu::{CheckMenuItem, MenuBuilder, SubmenuBuilder};
+    let label =
+        |key: &str, fallback: &str| tray_text(&input["labels"][key], fallback).replace('&', "&&");
+    let mut menu = MenuBuilder::new(app)
+        .text("open", label("open", "Open OpenSwitch"))
+        .text("profiles", label("profiles", "Profiles"))
+        .text("new", format!("{}…", label("create", "New profile")))
+        .separator();
+
+    let mut tip = "OpenSwitch".to_string();
+    let mut stopped = Vec::new();
+    let mut running = Vec::new();
+    for row in input["rows"].as_array().into_iter().flatten().take(500) {
+        let Some(id) = row["id"].as_str().and_then(|s| Uuid::parse_str(s).ok()) else {
+            continue;
+        };
+        let name = tray_text(&row["label"], "");
+        if name.is_empty() {
+            continue;
+        }
+        match row["running"].as_bool() {
+            Some(true) => {
+                let usage = tray_text(&row["usage"], "");
+                let line = if usage.is_empty() {
+                    name.clone()
+                } else {
+                    format!("{name} · {usage}")
+                };
+                if tip.encode_utf16().count() + line.encode_utf16().count() < 125 {
+                    tip.push('\n');
+                    tip.push_str(&line);
+                }
+                running.push((id, name.replace('&', "&&"), line.replace('&', "&&")));
+            }
+            Some(false) => stopped.push((id, name.replace('&', "&&"))),
+            None => continue,
+        }
+    }
+
+    if !stopped.is_empty() {
+        let mut start = SubmenuBuilder::with_id(app, "start", label("start", "Start"));
+        for (id, name) in &stopped {
+            start = start.text(format!("start-{id}"), name);
+        }
+        menu = menu.item(&start.build()?);
+    }
+    if !running.is_empty() {
+        let title = format!(
+            "{} ({})",
+            label("running", "Running profiles"),
+            running.len()
+        );
+        let mut view = SubmenuBuilder::with_id(app, "running", title);
+        let mut stop = SubmenuBuilder::with_id(app, "stop", label("stop", "Stop"));
+        for (id, name, line) in &running {
+            view = view.text(format!("profile-{id}"), line);
+            stop = stop.text(format!("stop-{id}"), format!("{name}…"));
+        }
+        menu = menu.item(&view.build()?).item(&stop.build()?);
+    }
+    if !stopped.is_empty() || !running.is_empty() {
+        menu = menu.separator();
+    }
+
+    let mute = CheckMenuItem::with_id(
+        app,
+        "mute",
+        label("mute", "Do not disturb"),
+        true,
+        input["dnd"].as_bool().unwrap_or(false),
+        None::<&str>,
+    )?;
+    let menu = menu
+        .item(&mute)
+        .text("settings", format!("{}…", label("settings", "Settings")))
+        .separator()
+        .text("quit", label("quit", "Quit OpenSwitch…"))
+        .build()?;
+    Ok((menu, tip))
+}
+
+#[cfg(debug_assertions)]
+pub fn verify_tray(app: &tauri::AppHandle) -> Result<()> {
+    let stopped = Uuid::new_v4();
+    let active = Uuid::new_v4();
+    let input = json!({"dnd":true, "rows":[
+        {"id":stopped,"label":"Chrome · Work","running":false},
+        {"id":active,"label":"Codex · R&D","running":true,"usage":"5h 75%"}
+    ]});
+    let (menu, tip) = workspace_menu(app, &input).map_err(err)?;
+    for (group, action, id) in [
+        ("start", "start", stopped),
+        ("running", "profile", active),
+        ("stop", "stop", active),
+    ] {
+        let item = menu.get(group).ok_or("Missing tray group")?;
+        let children = item.as_submenu().ok_or("Expected a tray submenu")?;
+        if children.items().map_err(err)?.len() != 1
+            || children.get(&format!("{action}-{id}")).is_none()
+        {
+            return Err(format!("Invalid tray action in {group}"));
+        }
+    }
+    if !tip.contains("R&D · 5h 75%") || tip.contains("Work") {
+        return Err("Unexpected tray tooltip".into());
+    }
+    Ok(())
+}
+
 fn tray_readings(app: &tauri::AppHandle, input: &Value) -> Result<Value> {
-    use tauri::menu::MenuBuilder;
     let Some(tray) = app.tray_by_id("workspace") else {
         return Err("Tray unavailable".into());
     };
-    let mut menu = MenuBuilder::new(app)
-        .text("open", "Open OpenSwitch")
-        .text("profiles", "Profiles")
-        .separator();
-    let mut tip = "OpenSwitch".to_string();
-    if let Some(rows) = input["rows"].as_array() {
-        for row in rows.iter().take(500) {
-            let Some(id) = row["id"].as_str().and_then(|s| Uuid::parse_str(s).ok()) else {
-                continue;
-            };
-            let line = row["label"]
-                .as_str()
-                .unwrap_or("")
-                .chars()
-                .filter(|c| !c.is_control())
-                .take(128)
-                .collect::<String>();
-            if tip.encode_utf16().count() + line.encode_utf16().count() < 125 {
-                tip.push('\n');
-                tip.push_str(&line);
-            }
-            menu = menu.text(format!("profile-{id}"), line.replace('&', "&&"));
-        }
-    }
-    let menu = menu
-        .separator()
-        .text("period-five", "Five hours")
-        .text("period-week", "Week")
-        .text("period-both", "Both periods")
-        .text("usage-settings", "Display and alerts…")
-        .separator()
-        .text("quit", "Quit OpenSwitch…")
-        .build()
-        .map_err(err)?;
+    let (menu, tip) = workspace_menu(app, input).map_err(err)?;
     tray.set_menu(Some(menu)).map_err(err)?;
     tray.set_tooltip(Some(tip)).map_err(err)?;
     Ok(Value::Null)
+}
+
+fn show(app: &tauri::AppHandle) {
+    if let Some(w) = app.get_webview_window("main") {
+        let _ = w.show();
+        let _ = w.unminimize();
+        let _ = w.set_focus();
+    }
 }
 #[tauri::command]
 pub async fn api(
@@ -345,9 +467,28 @@ pub async fn api(
     if action == "tray_readings" {
         return tray_readings(window.app_handle(), &input);
     }
+    if action == "show" {
+        show(window.app_handle());
+        return Ok(Value::Null);
+    }
     if action == "hide" {
         window.hide().map_err(err)?;
         return Ok(Value::Null);
+    }
+    if action == "close_window" {
+        window.close().map_err(err)?;
+        return Ok(Value::Null);
+    }
+    if action == "quit_other" {
+        let manager = state.lock().map_err(|_| "Manager state unavailable")?;
+        let root = openswitch::store_root()?;
+        let owner = input["owner"]
+            .as_str()
+            .and_then(|id| Uuid::parse_str(id).ok());
+        return Ok(json!(
+            manager.store.is_none()
+                && owner.is_some_and(|id| crate::instance::request_quit(&root, id))
+        ));
     }
     let state = state.inner().clone();
     let quit = action == "quit";
@@ -408,24 +549,9 @@ pub async fn api(
     }
     Ok(result)
 }
-pub fn tray(app: &tauri::App) -> tauri::Result<()> {
-    use tauri::{
-        menu::MenuBuilder,
-        tray::{MouseButton, MouseButtonState, TrayIconBuilder, TrayIconEvent},
-    };
-    let menu = MenuBuilder::new(app)
-        .text("open", "Open OpenSwitch")
-        .text("profiles", "Profiles")
-        .separator()
-        .text("quit", "Quit OpenSwitch…")
-        .build()?;
-    fn show(app: &tauri::AppHandle) {
-        if let Some(w) = app.get_webview_window("main") {
-            let _ = w.show();
-            let _ = w.unminimize();
-            let _ = w.set_focus();
-        }
-    }
+fn tray(app: &tauri::AppHandle) -> tauri::Result<()> {
+    use tauri::tray::{MouseButton, MouseButtonState, TrayIconBuilder, TrayIconEvent};
+    let (menu, _) = workspace_menu(app, &Value::Null)?;
     let mut b = TrayIconBuilder::with_id("workspace")
         .menu(&menu)
         .show_menu_on_left_click(false)
@@ -434,8 +560,11 @@ pub fn tray(app: &tauri::App) -> tauri::Result<()> {
         b = b.icon(icon.clone())
     }
     b.on_menu_event(|app, event| {
-        show(app);
-        let _ = app.emit("tray-action", event.id().as_ref());
+        let action = event.id().as_ref();
+        if action != "mute" && !action.starts_with("start-") {
+            show(app);
+        }
+        let _ = app.emit("tray-action", action);
     })
     .on_tray_icon_event(|tray, event| {
         if matches!(

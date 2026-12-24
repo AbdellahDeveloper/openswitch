@@ -1,0 +1,14 @@
+{
+  "appearance": "स्वरूप",
+  "appearanceHint": "OpenSwitch को भाषा र थिम छान्नुहोस्।",
+  "dark": "गाढा मोड",
+  "about": "हाम्रो बारेमा",
+  "repository": "GitHub भण्डार (खुला स्रोत!)",
+  "version": "संस्करण {version}",
+  "description": "Windows मा धेरै खाताहरू सँगसँगै चलाउनुहोस्। प्रत्येक प्रोफाइलको आफ्नै फाइलहरू, सेटिङहरू र नेटवर्क प्राथमिकताहरू छन्।",
+  "credits": "{heart} {author} द्वारा निर्मित",
+  "storage": "स्थानीय भण्डारण",
+  "trayOpen": "खोल्नुहोस् OpenSwitch",
+  "traySettings": "डिस्प्ले र अलर्ट…",
+  "trayQuit": "छोड्नुहोस् OpenSwitch…"
+}

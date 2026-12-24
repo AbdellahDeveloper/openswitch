@@ -1,0 +1,11 @@
+{
+  "accepted": "Chrome hyväksyi linkin",
+  "pairing": "Selainpariliitos",
+  "match": "Yhdistä Chrome-profiili nimen ja verkkoreitin mukaan.",
+  "open": "Avaa linkki kohteessa Chrome",
+  "start": "Käynnistä linkitetyt profiilit avataksesi välilehden.",
+  "newTab": "Avaa uusi välilehti",
+  "privacy": "OpenSwitch ei tallenna osoitetta. Chrome voi tallentaa sen historiaan.",
+  "address": "Web-osoite",
+  "openTab": "Avaa välilehti"
+}

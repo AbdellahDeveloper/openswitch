@@ -1,0 +1,11 @@
+{
+  "accepted": "Tinanggap ni Chrome ang link",
+  "pairing": "Pagpares ng browser",
+  "match": "Itugma ang isang Chrome profile ayon sa pangalan at ruta ng network.",
+  "open": "Buksan ang link sa Chrome",
+  "start": "Simulan ang mga naka-link na profile para magbukas ng tab.",
+  "newTab": "Magbukas ng bagong tab",
+  "privacy": "Hindi nai-save ng OpenSwitch ang address. Maaaring itala ito ng Chrome sa kasaysayan.",
+  "address": "Web address",
+  "openTab": "Buksan ang tab"
+}

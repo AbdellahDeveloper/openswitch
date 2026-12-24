@@ -1,0 +1,14 @@
+{
+  "appearance": "Внешний вид",
+  "appearanceHint": "Выберите язык и тему OpenSwitch.",
+  "dark": "Темный режим",
+  "about": "О нас",
+  "repository": "GitHub Репозиторий (с открытым исходным кодом!)",
+  "version": "Версия {version}",
+  "description": "Запускайте несколько учетных записей одновременно на Windows. Каждый профиль имеет свои файлы, настройки и сетевые предпочтения.",
+  "credits": "Создано с помощью {heart} {author}",
+  "storage": "Локальное хранилище",
+  "trayOpen": "Открыть OpenSwitch",
+  "traySettings": "Дисплей и оповещения…",
+  "trayQuit": "Выйти OpenSwitch…"
+}

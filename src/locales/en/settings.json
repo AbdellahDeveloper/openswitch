@@ -1,0 +1,14 @@
+{
+  "appearance": "Appearance",
+  "appearanceHint": "Choose the language and theme for OpenSwitch.",
+  "dark": "Dark mode",
+  "about": "About us",
+  "repository": "GitHub Repository (Open Source!)",
+  "version": "Version {version}",
+  "description": "Run multiple accounts side by side on Windows. Each profile has its own files, settings and network preferences.",
+  "credits": "Built with {heart} by {author}",
+  "storage": "Local storage",
+  "trayOpen": "Open OpenSwitch",
+  "traySettings": "Display and alerts…",
+  "trayQuit": "Quit OpenSwitch…"
+}

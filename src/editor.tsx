@@ -1,79 +1,194 @@
-import {useEffect,useRef,useState} from 'react'
-import {ArrowLeft,ArrowRight,Check,FileUp,FolderOpen,ShieldCheck} from 'lucide-react'
+import {useEffect,useState} from 'react'
+import {ArrowLeft,ArrowRight,AppWindow,Check,Globe,KeyRound,Play,Save,ShieldCheck,SlidersHorizontal} from 'lucide-react'
 import {Button} from '@/components/ui/button'
 import {Dialog,DialogContent,DialogHeader,DialogTitle,DialogDescription,DialogFooter} from '@/components/ui/dialog'
-import {Input} from '@/components/ui/input'
-import {Textarea} from '@/components/ui/textarea'
-import {Checkbox} from '@/components/ui/checkbox'
-import {FieldGroup,Field,FieldLabel,FieldDescription} from '@/components/ui/field'
-import {Select,SelectContent,SelectItem,SelectGroup,SelectTrigger,SelectValue} from '@/components/ui/select'
+import {FieldGroup} from '@/components/ui/field'
 import {Alert,AlertDescription} from '@/components/ui/alert'
 import {Spinner} from '@/components/ui/spinner'
-import {AppIcon} from './app-icon'
+import {ScrollArea} from '@/components/ui/scroll-area'
 import {Badge} from '@/components/ui/badge'
-import {apps,appName,call,reason,shrinkHash,type Kind,type Profile,type Installation} from './api'
-
+import {Tabs,TabsList,TabsTrigger,TabsContent} from '@/components/ui/tabs'
+import {useI18n} from './i18n'
+import {AppIcon} from './app-icon'
+import {appName,call,reason,shrinkHash,type Profile,type Installation} from './api'
 import {RouteFields} from './routes'
-import type {Route} from './api'
-const steps=['Application','Profile details','Network','Review']
-type Props={existing?:Profile,initial?:Installation,installed:Installation[],close:()=>void,saved:(id:string)=>void}
-export function Editor({existing:p,initial,installed,close,saved}:Props){
- const first=initial??installed[0]
- const [app,setApp]=useState<Kind>(p?.app??first?.app??'Chrome')
- const [path,setPath]=useState(p?.executable??first?.path??'')
- const [hash,setHash]=useState(p?.hash??''),[found,setFound]=useState('')
- const [step,setStep]=useState(0),[error,setError]=useState(''),[busy,setBusy]=useState(false)
- const [name,setName]=useState(p?.name??'Work'),[color,setColor]=useState(p?.color??'#171717')
- const [args,setArgs]=useState(p?.arguments.join('\n')??''),[env,setEnv]=useState('')
- const [locked,setLocked]=useState(false),[replace,setReplace]=useState(false),[ready,setReady]=useState(!p)
- const [reveal,setReveal]=useState(false)
- const [route,setRoute]=useState<Route>(p?.route??{kind:'System'})
- const file=useRef<HTMLInputElement>(null)
- const choices=installed.filter(item=>item.app===app)
- useEffect(()=>{if(p){let live=true;call<string>('environment',{id:p.id}).then(v=>{if(live)setEnv(v)}).catch(()=>{if(live)setLocked(true)}).finally(()=>{if(live)setReady(true)});return ()=>{live=false}}},[p?.id])
- function choose(v:string){setPath(v);setHash('');setFound('');setError('')}
+import {ApplicationFields,DetailFields,EnvironmentField,useProfileDraft} from './profile-fields'
+
+type Props={installed:Installation[],close:()=>void,saved:(id:string,launch?:boolean)=>void}
+const steps=['editor.application','editor.details','common.network','editor.review'] as const
+
+export function CreateProfile({initial,installed,close,saved}:Props & {initial?:Installation}){
+ const {t,translateError}=useI18n()
+ const draft=useProfileDraft({installed,initial})
+ const {app,path,name,hash,setHash,route,setRoute,launchArgs,env,error,setError,busy,setBusy}=draft
+ const [step,setStep]=useState(0)
  async function advance(){
- setError('');setBusy(true)
- try{
- if(step===0){
- const digest=await call<string>('inspect',{path})
- setFound(digest)
- if(p&&digest!==hash){setError('Review the selected executable and approve it to continue.');return}
- setHash(digest)
+   setError('')
+   setBusy(true)
+   try{
+     if(step===0)setHash(await call<string>('inspect',{path}))
+     if(step===1&&!draft.validName)throw Error(t('editor.invalidName'))
+     if(step===3){
+       saved(await draft.save())
+       return
+     }
+     setStep(step+1)
+   }catch(e){setError(reason(e))}finally{setBusy(false)}
  }
- if(step===1&&(!name.trim()||name.trim().length>60||/[\x00-\x1F]/.test(name)))throw Error('Enter a profile name of 1 to 60 characters.')
- if(step===3){
- const id=await call<string>('save',{id:p?.id??null,revision:p?.revision??0,app,name,color,executable:path,hash,arguments:args.split(/\r?\n/).filter(Boolean),environment:env,replaceUnreadable:replace,route})
- saved(id);return
+ return <Dialog open onOpenChange={v=>{if(!v&&!busy)close()}}>
+   <DialogContent className="sm:max-w-[540px] max-h-[92vh] grid-rows-[auto_auto_minmax(0,1fr)_auto]">
+     <DialogHeader>
+       <DialogTitle>{t('editor.new')}</DialogTitle>
+       <DialogDescription>{t('editor.step',{step:step+1,total:steps.length,section:t(steps[step])})}</DialogDescription>
+     </DialogHeader>
+     <div className="grid grid-cols-4 gap-1">{steps.map((s,i)=><div key={s} className={i<=step?'h-1 rounded bg-primary':'h-1 rounded bg-muted'}/>)}</div>
+     <ScrollArea key={step} className="min-h-0 -mx-3" aria-label={t('editor.fields')}>
+       <div className="flex flex-col gap-4 px-3 py-1">
+         {step===0&&<ApplicationFields draft={draft}/>}
+         {step===1&&<FieldGroup><DetailFields draft={draft}/><EnvironmentField draft={draft}/></FieldGroup>}
+         {step===2&&<RouteFields route={route} set={setRoute}/>}
+         {step===3&&<div className="flex flex-col gap-4 text-sm">
+           <div className="flex gap-2 items-center"><AppIcon app={app} className="size-6"/><Badge variant="secondary">{appName[app]}</Badge><b>{name}</b></div>
+           <p dir="ltr" className="break-all">{path}</p>
+           <div className="flex gap-2 items-center"><ShieldCheck className="size-4"/><code title={hash}>{shrinkHash(hash)}</code></div>
+           <p><bdi>{route.kind==='Proxy'?route.endpoint:route.kind==='System'?t('common.system'):'VLESS'}</bdi> · {t('editor.summary',{arguments:launchArgs.length,variables:env.split('\n').filter(v=>v.includes('=')).length})}</p>
+           <p className="text-muted-foreground">{t('editor.signIn')}</p>
+         </div>}
+         {error&&<Alert><AlertDescription>{translateError(error)}</AlertDescription></Alert>}
+       </div>
+     </ScrollArea>
+     <DialogFooter>
+       <Button variant="ghost" disabled={busy} onClick={close}>{t('common.cancel')}</Button>
+       {step>0&&<Button disabled={busy} variant="outline" onClick={()=>{setError('');setStep(step-1)}}><ArrowLeft data-icon="inline-start"/>{t('editor.back')}</Button>}
+       <Button disabled={busy||!path.trim()} onClick={advance}>
+         {busy&&<Spinner data-icon="inline-start"/>}{step===3?t('editor.create'):t('editor.continue')}
+         {step===3?<Check data-icon="inline-end"/>:<ArrowRight data-icon="inline-end"/>}
+       </Button>
+     </DialogFooter>
+   </DialogContent>
+ </Dialog>
+}
+
+const sections=[
+ ['details','editor.details',SlidersHorizontal],
+ ['application','editor.application',AppWindow],
+ ['environment','editor.environment',KeyRound],
+ ['network','common.network',Globe],
+] as const
+
+export function EditProfile({profile,review,installed,close,saved}:Props & {profile:Profile,review:boolean}){
+ const {t,translateError}=useI18n()
+ const draft=useProfileDraft({installed,profile})
+ const {path,hash,setHash,route,setRoute,ready,locked,replace,busy,setBusy,error,setError}=draft
+ const [tab,setTab]=useState(review?'application':'details')
+ const [inspection,setInspection]=useState<{path:string,digest:string}>()
+ const [saving,setSaving]=useState<'save'|'launch'>()
+ const found=inspection?.path===path?inspection.digest:undefined
+ const needsApproval=!!found&&found!==hash
+ const blocked=!ready||busy||(tab==='environment'&&locked&&!replace)||(tab==='application'&&needsApproval)
+
+ useEffect(()=>{
+   if(locked)setTab('environment')
+ },[locked])
+ useEffect(()=>{
+   if(tab!=='application'||!path.trim()||busy||found)return
+   let live=true
+   const timer=setTimeout(()=>{
+     call<string>('inspect',{path}).then(digest=>{if(live)setInspection({path,digest})})
+       .catch(e=>{if(live)setError(reason(e))})
+   },250)
+   return ()=>{live=false;clearTimeout(timer)}
+ },[path,tab,busy,found])
+
+ async function checkApplication(){
+   // Check again even if the application tab was never opened.
+   try{
+     if(!path.trim())throw Error(t('errors.applicationPathMissing'))
+     const digest=await call<string>('inspect',{path})
+     if(digest===hash)return true
+     setInspection({path,digest})
+   }catch(e){
+     setInspection(undefined)
+     setError(reason(e))
+   }
+   setTab('application')
+   return false
  }
- setStep(step+1)
- }catch(e){setError(reason(e))}finally{setBusy(false)}
+
+ async function update(launch:boolean){
+   if(blocked)return
+   setError('')
+   if(locked&&!replace){
+     setTab('environment')
+     setError(t('errors.confirmReplacementOfInaccessibleValues'))
+     return
+   }
+   if(!draft.validName){
+     setTab('details')
+     setError(t('editor.invalidName'))
+     return
+   }
+   setBusy(true)
+   setSaving(launch?'launch':'save')
+   try{
+     if(await checkApplication())saved(await draft.save(),launch)
+   }catch(e){
+     setError(reason(e))
+   }finally{
+     setBusy(false)
+     setSaving(undefined)
+   }
  }
- return <Dialog open onOpenChange={v=>{if(!v&&!busy)close()}}><DialogContent className="sm:max-w-[540px] max-h-[92vh] overflow-y-auto">
- <DialogHeader><DialogTitle>{p?'Edit profile':'New profile'}</DialogTitle><DialogDescription>Step {step+1} of 4 · {steps[step]}</DialogDescription></DialogHeader>
- <div className="grid grid-cols-4 gap-1">{steps.map((s,i)=><div key={s} className={i<=step?'h-1 rounded bg-primary':'h-1 rounded bg-muted'}/>)}</div>
- {step===0&&<FieldGroup>
- <Field><FieldLabel>Application</FieldLabel>
- <Select value={app} disabled={!!p||busy} onValueChange={v=>{setApp(v as Kind);choose(installed.find(x=>x.app===v)?.path??'')}}><SelectTrigger className="w-full" aria-label="Application"><SelectValue/></SelectTrigger><SelectContent><SelectGroup>{apps.map(a=><SelectItem key={a} value={a}><span className="flex items-center gap-2"><AppIcon app={a}/>{appName[a]}</span></SelectItem>)}</SelectGroup></SelectContent></Select></Field>
- {choices.length>1&&<Field><FieldLabel>Detected installations</FieldLabel><Select value={path} onValueChange={choose}><SelectTrigger className="w-full"><SelectValue placeholder="Choose installation"/></SelectTrigger><SelectContent><SelectGroup>{choices.map(c=><SelectItem key={c.path} value={c.path}>{c.path}</SelectItem>)}</SelectGroup></SelectContent></Select></Field>}
- <Field><FieldLabel htmlFor="exe">Executable</FieldLabel><div className="flex gap-2"><Input disabled={busy} id="exe" placeholder="Path to a Windows .exe" value={path} onChange={e=>choose(e.target.value)}/><Button variant="outline" disabled={busy} onClick={async()=>{try{const f=await call<string|null>('pick');if(f)choose(f)}catch(e){setError(reason(e))}}}><FolderOpen data-icon="inline-start"/>Browse</Button></div>
- <FieldDescription>Choose an installation you trust. OpenSwitch checks its SHA-256 before every launch.</FieldDescription></Field>
- {found&&<div className="flex flex-col gap-2"><code className="text-xs break-all">{found}</code>{found!==hash&&<Button variant="outline" onClick={()=>{setHash(found);setError('')}}>Use this version</Button>}</div>}
- </FieldGroup>}
- {step===1&&<FieldGroup>
- <Field><FieldLabel htmlFor="name">Profile name</FieldLabel><div className="flex gap-2"><Input className="w-12 p-1" type="color" aria-label="Profile color" value={color} onChange={e=>setColor(e.target.value)}/><Input id="name" autoFocus maxLength={60} value={name} onChange={e=>setName(e.target.value)}/></div></Field>
- <Field><FieldLabel htmlFor="args">Launch arguments</FieldLabel><Textarea id="args" placeholder="One argument per line" value={args} onChange={e=>setArgs(e.target.value)}/><FieldDescription>Arguments are stored as plain text. Keep secrets in environment variables.</FieldDescription></Field>
- <Field><FieldLabel htmlFor="env">Environment variables</FieldLabel>
- {locked&&<label className="flex gap-2 text-sm"><Checkbox checked={replace} onCheckedChange={v=>setReplace(v===true)}/>Replace unreadable values. Saving an empty field will erase them.</label>}
- <Textarea id="env" spellCheck={false} autoComplete="off" className={reveal?'font-mono':'font-mono [-webkit-text-security:disc]'} placeholder="KEY=VALUE" disabled={!ready} value={env} onChange={e=>setEnv(e.target.value)}/>
- <div className="flex gap-2"><Button variant="outline" size="sm" onClick={()=>setReveal(!reveal)}>{reveal?'Hide':'Reveal'} values</Button>
- <Button size="sm" variant="outline" onClick={()=>file.current?.click()}><FileUp data-icon="inline-start"/>Import .env</Button></div>
- <input ref={file} type="file" hidden onChange={async e=>{const f=e.target.files?.[0];if(!f)return;if(f.size>262144)return setError('File exceeds 256 KiB');setEnv(await f.text());setError('')}}/>
- </Field></FieldGroup>}
- {step===2&&<RouteFields route={route} set={setRoute}/>}
- {step===3&&<div className="flex flex-col gap-4 text-sm"><div className="flex gap-2 items-center"><AppIcon app={app} className="size-6"/><Badge variant="secondary">{appName[app]}</Badge><b>{name}</b></div><p className="break-all">{path}</p><div className="flex gap-2 items-center"><ShieldCheck className="size-4"/><code title={hash}>{shrinkHash(hash)}</code></div><p>{route.kind==='Proxy'?route.endpoint:route.kind} · {args.split('\n').filter(Boolean).length} arguments · {env.split('\n').filter(v=>v.includes('=')).length} variables</p><p className="text-muted-foreground">You’ll sign in inside the application after launching this profile.</p></div>}
- {error&&<Alert><AlertDescription>{error}</AlertDescription></Alert>}
- <DialogFooter><Button variant="ghost" disabled={busy} onClick={close}>Cancel</Button>{step>0&&<Button disabled={busy} variant="outline" onClick={()=>{setError('');setStep(step-1)}}><ArrowLeft data-icon="inline-start"/>Back</Button>}
- <Button disabled={busy||!path.trim()||!ready||(step>0&&locked&&!replace)} onClick={advance}>{busy&&<Spinner data-icon="inline-start"/>}{step===3?p?'Save changes':'Create profile':'Continue'}{step===3?<Check data-icon="inline-end"/>:<ArrowRight data-icon="inline-end"/>}</Button></DialogFooter>
- </DialogContent></Dialog>
+
+ return <Dialog open onOpenChange={open=>{if(!open&&!busy)close()}}>
+   <DialogContent className="h-[min(540px,92vh)] grid-cols-1 grid-rows-[auto_minmax(0,1fr)_auto] gap-0 overflow-hidden p-0 sm:max-w-[780px]">
+     <DialogHeader className="flex-row items-center gap-3 border-b px-6 py-4 pe-12">
+       <AppIcon app={profile.app} className="size-9"/>
+       <div className="flex min-w-0 flex-col gap-1">
+         <DialogTitle>{t('editor.edit')}</DialogTitle>
+         <DialogDescription className="truncate" title={profile.name}>{appName[profile.app]} · <bdi>{profile.name}</bdi></DialogDescription>
+       </div>
+     </DialogHeader>
+     <Tabs orientation="vertical" value={tab} onValueChange={value=>{setTab(value);setError('')}} className="min-h-0 gap-0">
+       <div className="w-56 shrink-0 overflow-y-auto border-e bg-sidebar p-3">
+         <TabsList aria-label={t('editor.fields')} className="w-full gap-1 bg-transparent p-0">
+           {sections.map(([value,label,Icon])=>
+             <TabsTrigger key={value} value={value} disabled={busy} className="h-auto flex-none gap-2 px-3 py-2.5 text-start whitespace-normal wrap-anywhere">
+               <Icon/>{t(label)}
+             </TabsTrigger>
+           )}
+         </TabsList>
+       </div>
+       <div className="flex min-w-0 flex-1 flex-col">
+         <ScrollArea key={tab} className="min-h-0 flex-1" aria-label={t('editor.fields')}>
+           <fieldset className="min-w-0 p-6" disabled={busy}>
+             <TabsContent value="details"><FieldGroup><DetailFields draft={draft}/></FieldGroup></TabsContent>
+             <TabsContent value="application">
+               <ApplicationFields draft={draft}/>
+               {found&&<div className="mt-4 flex flex-col items-start gap-2">
+                 <code className="break-all text-xs">SHA-256 · {found}</code>
+                 {needsApproval&&<>
+                   <p className="text-sm">{t('editor.approval')}</p>
+                   <Button variant="outline" onClick={()=>{setHash(found);setError('')}}><ShieldCheck data-icon="inline-start"/>{t('editor.useVersion')}</Button>
+                 </>}
+               </div>}
+             </TabsContent>
+             <TabsContent value="environment"><EnvironmentField draft={draft}/></TabsContent>
+             <TabsContent value="network"><RouteFields route={route} set={setRoute}/></TabsContent>
+           </fieldset>
+         </ScrollArea>
+         {error&&<Alert className="mx-6 mb-4 max-h-28 w-auto overflow-auto"><AlertDescription>{translateError(error)}</AlertDescription></Alert>}
+       </div>
+     </Tabs>
+     <DialogFooter className="flex-wrap border-t px-6 py-4">
+       <Button variant="ghost" className="sm:me-auto" disabled={busy} onClick={close}>{t('common.cancel')}</Button>
+       <Button variant="outline" disabled={blocked} onClick={()=>update(false)}>
+         {saving==='save'?<Spinner data-icon="inline-start"/>:<Save data-icon="inline-start"/>}{t('editor.save')}
+       </Button>
+       <Button disabled={blocked} onClick={()=>update(true)}>
+         {saving==='launch'?<Spinner data-icon="inline-start"/>:<Play data-icon="inline-start"/>}{t('editor.saveLaunch')}
+       </Button>
+     </DialogFooter>
+   </DialogContent>
+ </Dialog>
 }

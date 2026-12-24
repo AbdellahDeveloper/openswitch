@@ -1,0 +1,14 @@
+{
+  "appearance": "Görünüm",
+  "appearanceHint": "OpenSwitch için dil ve tema seçin.",
+  "dark": "Karanlık mod",
+  "about": "Hakkımızda",
+  "repository": "GitHub Depo (Açık Kaynak!)",
+  "version": "Sürüm {version}",
+  "description": "Windows'de birden fazla hesabı yan yana çalıştırın. Her profilin kendi dosyaları, ayarları ve ağ tercihleri ​​vardır.",
+  "credits": "{author} tarafından {heart} ile oluşturuldu",
+  "storage": "Yerel depolama",
+  "trayOpen": "OpenSwitch'ı açın",
+  "traySettings": "Ekran ve uyarılar…",
+  "trayQuit": "OpenSwitch'dan çık…"
+}

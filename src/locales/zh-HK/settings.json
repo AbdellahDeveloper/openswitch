@@ -1,0 +1,14 @@
+{
+  "appearance": "外觀",
+  "appearanceHint": "選擇 OpenSwitch 的語言和主題。",
+  "dark": "深色模式",
+  "about": "關於我們",
+  "repository": "GitHub 儲存庫（開源！）",
+  "version": "版本{version}",
+  "description": "在Windows上並排運行多個帳戶。 每個設定檔都有自己的檔案、設定和網路首選項。",
+  "credits": "由 {author} 使用 {heart} 建構",
+  "storage": "本地儲存",
+  "trayOpen": "開啟OpenSwitch",
+  "traySettings": "顯示和警報...",
+  "trayQuit": "退出OpenSwitch…"
+}

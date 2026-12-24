@@ -1,0 +1,14 @@
+{
+  "appearance": "Megjelenés",
+  "appearanceHint": "Válaszd ki az OpenSwitch nyelvét és témáját.",
+  "dark": "Sötét mód",
+  "about": "Rólunk",
+  "repository": "GitHub Repository (nyílt forráskódú!)",
+  "version": "{version} verzió",
+  "description": "Futtasson több fiókot egymás mellett az Windows oldalon. Minden profilnak saját fájljai, beállításai és hálózati beállításai vannak.",
+  "credits": "Építve: {heart} by {author}",
+  "storage": "Helyi tárolás",
+  "trayOpen": "Megnyitás OpenSwitch",
+  "traySettings": "Kijelző és figyelmeztetések…",
+  "trayQuit": "Kilépés OpenSwitch…"
+}

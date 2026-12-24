@@ -1,0 +1,11 @@
+{
+  "accepted": "Chrome ha accettato il collegamento",
+  "pairing": "Associazione del browser",
+  "match": "Abbina un profilo Chrome per nome e percorso di rete.",
+  "open": "Apri collegamento in Chrome",
+  "start": "Avvia i profili collegati per aprire una scheda.",
+  "newTab": "Apri una nuova scheda",
+  "privacy": "OpenSwitch non salva l'indirizzo. Chrome potrebbe registrarlo nella storia.",
+  "address": "Indirizzo web",
+  "openTab": "Apri scheda"
+}

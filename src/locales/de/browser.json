@@ -1,0 +1,11 @@
+{
+  "accepted": "Chrome hat den Link akzeptiert",
+  "pairing": "Browser-Kopplung",
+  "match": "Ordnen Sie ein Chrome-Profil anhand des Namens und der Netzwerkroute zu.",
+  "open": "Link in Chrome öffnen",
+  "start": "Starten Sie die verknüpften Profile, um eine Registerkarte zu öffnen.",
+  "newTab": "Öffnen Sie einen neuen Tab",
+  "privacy": "OpenSwitch speichert die Adresse nicht. Chrome kann es im Verlauf aufzeichnen.",
+  "address": "Webadresse",
+  "openTab": "Tab öffnen"
+}

@@ -1,0 +1,11 @@
+{
+  "accepted": "Chrome 링크를 수락했습니다",
+  "pairing": "브라우저 페어링",
+  "match": "이름과 네트워크 경로로 Chrome 프로필을 일치시킵니다.",
+  "open": "Chrome에서 링크 열기",
+  "start": "연결된 프로필을 시작하여 탭을 엽니다.",
+  "newTab": "새 탭 열기",
+  "privacy": "OpenSwitch은 주소를 저장하지 않습니다. Chrome은 그것을 역사에 기록할지도 모릅니다.",
+  "address": "웹 주소",
+  "openTab": "탭 열기"
+}

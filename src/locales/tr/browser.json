@@ -1,0 +1,11 @@
+{
+  "accepted": "Chrome bağlantıyı kabul etti",
+  "pairing": "Tarayıcı eşleştirme",
+  "match": "Bir Chrome profilini ada ve ağ yoluna göre eşleştirin.",
+  "open": "Bağlantıyı Chrome'da aç",
+  "start": "Bir sekme açmak için bağlantılı profilleri başlatın.",
+  "newTab": "Yeni bir sekme aç",
+  "privacy": "OpenSwitch adresi kaydetmez. Chrome bunu tarihe kaydedebilir.",
+  "address": "Web adresi",
+  "openTab": "Sekmeyi aç"
+}

@@ -1,0 +1,11 @@
+{
+  "accepted": "Chrome aceptó el enlace",
+  "pairing": "Vinculación del navegador",
+  "match": "Vincula un perfil de Chrome por nombre y ruta de red.",
+  "open": "Abrir enlace en Chrome",
+  "start": "Inicia los perfiles vinculados para abrir una pestaña.",
+  "newTab": "Abrir una pestaña nueva",
+  "privacy": "OpenSwitch no guarda la dirección. Chrome puede registrarla en el historial.",
+  "address": "Dirección web",
+  "openTab": "Abrir pestaña"
+}

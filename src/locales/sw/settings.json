@@ -1,0 +1,14 @@
+{
+  "appearance": "Mwonekano",
+  "appearanceHint": "Chagua lugha na mandhari ya OpenSwitch.",
+  "dark": "Hali ya giza",
+  "about": "Kuhusu sisi",
+  "repository": "GitHub Hazina (Chanzo Wazi!)",
+  "version": "Toleo {version}",
+  "description": "Run akaunti nyingi kando kando kwa Windows. Kila wasifu una faili zake, mipangilio na mapendeleo ya mtandao.",
+  "credits": "Kujengwa kwa {heart} na {author}",
+  "storage": "Hifadhi ya ndani",
+  "trayOpen": "Open OpenSwitch",
+  "traySettings": "Kuonyesha na alerts…",
+  "trayQuit": "Acha OpenSwitch…"
+}

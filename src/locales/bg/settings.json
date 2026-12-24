@@ -1,0 +1,14 @@
+{
+  "appearance": "Външен вид",
+  "appearanceHint": "Изберете език и тема за OpenSwitch.",
+  "dark": "Тъмен режим",
+  "about": "За нас",
+  "repository": "GitHub Хранилище (отворен код!)",
+  "version": "Версия {version}",
+  "description": "Пуснете няколко акаунта един до друг на Windows. Всеки профил има свои собствени файлове, настройки и мрежови предпочитания.",
+  "credits": "Създаден с {heart} от {author}",
+  "storage": "Локално съхранение",
+  "trayOpen": "Отворете OpenSwitch",
+  "traySettings": "Дисплей и сигнали...",
+  "trayQuit": "Излезте от OpenSwitch…"
+}

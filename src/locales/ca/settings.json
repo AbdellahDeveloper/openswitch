@@ -1,0 +1,14 @@
+{
+  "appearance": "Aparença",
+  "appearanceHint": "Tria l’idioma i el tema de l’OpenSwitch.",
+  "dark": "Mode fosc",
+  "about": "Sobre nosaltres",
+  "repository": "GitHub Repositori (codi obert!)",
+  "version": "Versió {version}",
+  "description": "Executeu diversos comptes un al costat de l'altre a Windows. Cada perfil té els seus propis fitxers, configuració i preferències de xarxa.",
+  "credits": "Construït amb {heart} per {author}",
+  "storage": "Emmagatzematge local",
+  "trayOpen": "Obert OpenSwitch",
+  "traySettings": "Visualització i alertes...",
+  "trayQuit": "Surt OpenSwitch..."
+}

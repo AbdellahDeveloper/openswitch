@@ -1,0 +1,11 @@
+{
+  "accepted": "Chrome aceitou o link",
+  "pairing": "Emparelhamento de navegador",
+  "match": "Combine um perfil Chrome por nome e rota de rede.",
+  "open": "Abrir link em Chrome",
+  "start": "Inicie os perfis vinculados para abrir uma guia.",
+  "newTab": "Abra uma nova guia",
+  "privacy": "OpenSwitch não salva o endereço. Chrome pode registrá-lo na história.",
+  "address": "Endereço da web",
+  "openTab": "Abrir guia"
+}

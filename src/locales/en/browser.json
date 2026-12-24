@@ -1,0 +1,11 @@
+{
+  "accepted": "Chrome accepted the link",
+  "pairing": "Browser pairing",
+  "match": "Match a Chrome profile by name and network route.",
+  "open": "Open link in Chrome",
+  "start": "Start the linked profiles to open a tab.",
+  "newTab": "Open a new tab",
+  "privacy": "OpenSwitch does not save the address. Chrome may record it in history.",
+  "address": "Web address",
+  "openTab": "Open tab"
+}

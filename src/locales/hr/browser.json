@@ -1,0 +1,11 @@
+{
+  "accepted": "Chrome je prihvatio vezu",
+  "pairing": "Uparivanje preglednika",
+  "match": "Spojite profil Chrome prema imenu i mrežnoj ruti.",
+  "open": "Otvori vezu u Chrome",
+  "start": "Pokrenite povezane profile da biste otvorili karticu.",
+  "newTab": "Otvorite novu karticu",
+  "privacy": "OpenSwitch ne sprema adresu. Chrome može to zabilježiti u povijesti.",
+  "address": "Web adresa",
+  "openTab": "Otvori karticu"
+}

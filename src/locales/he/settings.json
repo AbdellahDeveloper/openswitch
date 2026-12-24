@@ -1,0 +1,14 @@
+{
+  "appearance": "מראה",
+  "appearanceHint": "בחרו את השפה ואת ערכת הנושא של OpenSwitch.",
+  "dark": "מצב כהה",
+  "about": "אודותינו",
+  "repository": "GitHub מאגר (קוד פתוח!)",
+  "version": "גרסה {version}",
+  "description": "הפעל חשבונות מרובים זה לצד זה ב-Windows. לכל פרופיל יש קבצים, הגדרות והעדפות רשת משלו.",
+  "credits": "בנוי עם {heart} על ידי {author}",
+  "storage": "אחסון מקומי",
+  "trayOpen": "פתח OpenSwitch",
+  "traySettings": "תצוגה והתראות…",
+  "trayQuit": "תפסיק OpenSwitch…"
+}

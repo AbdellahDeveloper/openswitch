@@ -1,0 +1,14 @@
+{
+  "appearance": "Ulkoasu",
+  "appearanceHint": "Valitse OpenSwitchin kieli ja teema.",
+  "dark": "Tumma tila",
+  "about": "Tietoja meistä",
+  "repository": "GitHub -varasto (avoin lähdekoodi!)",
+  "version": "Versio {version}",
+  "description": "Suorita useita tilejä rinnakkain Windows. Jokaisella profiililla on omat tiedostonsa, asetukset ja verkkoasetukset.",
+  "credits": "Rakennettu {heart} by {author}",
+  "storage": "Paikallinen tallennustila",
+  "trayOpen": "Avoinna OpenSwitch",
+  "traySettings": "Näyttö ja hälytykset…",
+  "trayQuit": "Lopeta OpenSwitch…"
+}

@@ -1,0 +1,14 @@
+{
+  "appearance": "Uiterlijk",
+  "appearanceHint": "Kies de taal en het thema voor OpenSwitch.",
+  "dark": "Donkere modus",
+  "about": "Over ons",
+  "repository": "GitHub Opslagplaats (Open Source!)",
+  "version": "Versie {version}",
+  "description": "Voer meerdere accounts naast elkaar uit op Windows. Elk profiel heeft zijn eigen bestanden, instellingen en netwerkvoorkeuren.",
+  "credits": "Gebouwd met {heart} door {author}",
+  "storage": "Lokale opslag",
+  "trayOpen": "Open OpenSwitch",
+  "traySettings": "Weergave en waarschuwingen…",
+  "trayQuit": "Sluit OpenSwitch…"
+}
