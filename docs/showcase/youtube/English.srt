@@ -1,0 +1,104 @@
+1
+00:00:00,000 --> 00:00:03,291
+[Upbeat bass and guitar]
+Six apps. Multiple accounts.
+
+2
+00:00:03,333 --> 00:00:04,958
+Side by side.
+
+3
+00:00:05,000 --> 00:00:06,625
+[Two notes]
+Introducing OpenSwitch.
+
+4
+00:00:06,666 --> 00:00:09,958
+[Soft swish]
+Six apps in one profile manager.
+
+5
+00:00:10,000 --> 00:00:11,708
+Claude · Studio is running.
+
+6
+00:00:11,750 --> 00:00:14,958
+[Tap and rising tone]
+Research starts alongside Studio.
+
+7
+00:00:15,000 --> 00:00:16,708
+Kimi Code · Atlas is running.
+
+8
+00:00:16,750 --> 00:00:19,958
+[Rising tone] Orbit starts.
+Each project has its own environment.
+
+9
+00:00:20,000 --> 00:00:21,708
+Chrome · Studio is running.
+
+10
+00:00:21,750 --> 00:00:24,958
+[Rising tone] Personal opens beside it.
+Each profile has its own cookies.
+
+11
+00:00:25,000 --> 00:00:26,708
+Google Antigravity · Frontend is open.
+
+12
+00:00:26,750 --> 00:00:29,958
+[Rising tone] Backend starts.
+IDE extensions stay separate.
+
+13
+00:00:30,000 --> 00:00:32,416
+Codex · Check usage by account.
+
+14
+00:00:32,458 --> 00:00:34,958
+[Two ticks] Work has 82% and 63%
+left in its two usage windows.
+
+15
+00:00:35,000 --> 00:00:36,708
+ZCode · Both clients are running.
+
+16
+00:00:36,750 --> 00:00:38,375
+[Tap] Stop Client A?
+
+17
+00:00:38,416 --> 00:00:39,958
+[Descending tones]
+Client B stays open.
+
+18
+00:00:40,000 --> 00:00:43,291
+Overview · 12 profiles across six apps.
+11 are running.
+
+19
+00:00:43,333 --> 00:00:46,625
+More apps coming soon.
+
+20
+00:00:46,666 --> 00:00:49,958
+[Strings join the groove]
+Open source under the MIT License.
+
+21
+00:00:50,000 --> 00:00:53,291
+Available now on Windows x64 only.
+
+22
+00:00:53,333 --> 00:00:56,625
+[Soft keystrokes]
+Linux coming soon.
+
+23
+00:00:56,666 --> 00:00:59,958
+[Two notes as music fades]
+OpenSwitch · Run accounts side by side.

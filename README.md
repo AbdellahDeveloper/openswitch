@@ -6,7 +6,7 @@
 
 <p align="center">
   <strong>Run multiple accounts side by side on Windows.</strong><br>
-  Give each profile its own sign-in, files, settings and network preferences.
+  OpenSwitch is an open-source profile manager for Windows x64. Keep sign-ins, app data and settings separate.
 </p>
 
 <p align="center">
@@ -17,9 +17,9 @@
   <a href="docs/development.md">Developer guide</a>
 </p>
 
-[![OpenSwitch shows work and personal Codex sessions, a Claude workspace and the matching Chrome profile](docs/site/media/profiles.png)](https://abdellahdeveloper.github.io/openswitch/#tour)
+[![Watch Introducing OpenSwitch — six Windows apps and separate profiles in one minute](docs/site/media/trailer-poster.jpg)](https://abdellahdeveloper.github.io/openswitch/#trailer)
 
-*Example workspace with sample accounts and usage readings. [Watch the 44-second tour](https://abdellahdeveloper.github.io/openswitch/#tour) · [MP4](docs/site/media/tour.mp4)*
+[Watch the 60-second trailer](https://abdellahdeveloper.github.io/openswitch/#trailer) · [Direct MP4](https://abdellahdeveloper.github.io/openswitch/media/introducing-openswitch.mp4) · [44-second setup tour](https://abdellahdeveloper.github.io/openswitch/#tour)
 
 OpenSwitch is a desktop profile manager for **Codex, Claude, Google Chrome, Google Antigravity, Kimi Code and ZCode**. Use one installation of each app. Open a work account, start a personal one beside it, and stop either session independently from the Windows tray.
 
@@ -54,7 +54,7 @@ Say you use one Codex account at work and another at home.
 
 ![Creating and launching a Codex profile named Freelance in OpenSwitch](docs/site/media/setup.gif)
 
-[View the app picker](docs/site/media/apps.png) · [View profile details](docs/site/media/create.png)
+[View the sample workspace](docs/site/media/profiles.png) · [View the app picker](docs/site/media/apps.png) · [View profile details](docs/site/media/create.png)
 
 **Already signed in through the Start menu?** Windows may show the ChatGPT executable (`ChatGPT.exe`) as **Codex** in OpenSwitch. Start the profile from OpenSwitch to use its `home\.codex` account files and `user-data` folder. The Start menu opens the regular Windows session.
 

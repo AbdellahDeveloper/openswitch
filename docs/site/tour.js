@@ -1,22 +1,24 @@
-const film = document.getElementById('film')
-const start = document.querySelector('.start-film')
 const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)')
 
-function play() {
-  film.currentTime = 0
-  film.play().catch(()=>{ start.hidden = true })
-}
-if (film.canPlayType('video/mp4') || film.canPlayType('video/webm')) {
-  start.hidden = false
-  film.addEventListener('play',()=>{ start.hidden = true })
-  film.addEventListener('ended',()=>{ start.hidden = false })
-  document.getElementById('play').onclick = event=>{
-    event.preventDefault()
-    film.scrollIntoView({block:'center',behavior:reducedMotion.matches?'instant':'smooth'})
-    film.focus({preventScroll:true})
-    play()
+const films = document.querySelectorAll('.cinema video')
+for(const film of films){
+  const start = film.parentElement.querySelector('.start-film')
+  if(![...film.querySelectorAll('source')].some(source=>film.canPlayType(source.type))) continue
+  function play(){
+    film.play().catch(()=>{ start.hidden = true })
+    // The browser moves focus when it follows #trailer. Focus the player after that jump.
+    requestAnimationFrame(()=>film.focus({preventScroll:true}))
   }
+  start.hidden = false
   start.onclick = play
+  film.addEventListener('play',()=>{
+    start.hidden = true
+    for(const other of films) if(other!==film) other.pause()
+  })
+  if(film.id==='film') film.addEventListener('ended',()=>{ start.hidden = false })
+  if(film.id==='trailer-film') document.getElementById('play').onclick = event=>{
+    if(!event.ctrlKey && !event.metaKey && !event.altKey && !event.shiftKey) play()
+  }
 }
 
 const stage = document.getElementById('sessions')

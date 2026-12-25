@@ -43,9 +43,7 @@ h1 em{font:italic 1.1em/.99 Georgia,'Times New Roman',serif;letter-spacing:-.06e
 .primary{background:#faf9f7;color:#131315;box-shadow:0 3px 10px #0004}
 .primary:hover{background:#ffd4bc;color:#17120f}
 .intro small{color:var(--muted);font-size:14px}
-figure.screen{width:min(1000px,85%);margin:auto;padding:10px;border-radius:24px;background:linear-gradient(#ffffff1a,#ffffff08);border:1px solid #ffffff26;box-shadow:0 30px 70px -23px #000c,0 8px 14px -8px #0005}
-.screen img,.guide figure img{border-radius:14px;box-shadow:0 0 0 1px #ffffff20;background:#19191b}
-.screen a{display:block;cursor:zoom-in}
+.guide figure img{border-radius:14px;box-shadow:0 0 0 1px #ffffff20;background:#19191b}
 .section{padding:94px 0}
 .label{font-weight:600;color:var(--orange);margin-bottom:14px}
 h2{font-size:clamp(36px,4vw,58px);letter-spacing:-.05em;line-height:1.08}
@@ -60,6 +58,20 @@ video{display:block;width:100%;height:auto;background:#111;border:1px solid #fff
 .start-film:hover{scale:1.08}
 .start-film svg{width:64%;height:64%}
 .start-film circle{display:none}
+#trailer{scroll-margin-top:24px}
+#trailer .cinema{margin:0 auto 20px}
+/* Show the undimmed poster until playback or keyboard focus on the native controls. */
+#trailer .start-film{inset:0;width:100%;aspect-ratio:auto;translate:none;scale:none;border-radius:22px;background:center/cover url(media/trailer-poster.jpg);box-shadow:none}
+#trailer video:focus-visible{position:relative;z-index:1}
+#trailer .start-film:focus-visible{outline-color:#151517;outline-offset:-6px}
+#trailer-summary{font-size:18px;text-wrap:balance}
+.film-links{display:flex;flex-wrap:wrap;justify-content:center;gap:4px 22px;margin:12px auto}
+.film-links a{color:var(--orange);padding:5px 0;text-decoration:underline;text-underline-offset:4px}
+.film-links a:hover{color:var(--ink)}
+.transcript{max-width:650px;margin:auto;text-align:left;padding:14px 0}
+.transcript summary{font-size:17px}
+.transcript time{font-variant-numeric:tabular-nums;margin-right:12px;color:var(--orange)}
+#limitations{margin-top:22px;color:var(--muted);scroll-margin-top:1em}
 .catalog{display:flex;justify-content:center;gap:8px;flex-wrap:wrap}
 .catalog button{display:flex;align-items:center;gap:9px;padding:10px 16px;border-radius:40px;border:1px solid transparent;font-weight:500}
 .catalog button:hover{background:#ffffff0e}
@@ -137,12 +149,14 @@ footer .logo{font-size:20px;margin-inline-end:auto}
   .intro p{font-size:17px;margin-top:18px;max-width:24em;text-wrap:pretty}
   .primary,.secondary{font-size:15px;padding:0 15px;gap:8px;height:49px}
   .buttons{gap:10px;margin:23px 0 12px;flex-wrap:wrap}
-  .intro small{font-size:13px}figure.screen{padding:5px;border-radius:12px;width:94%}.screen img{border-radius:7px}
+  .intro small{font-size:13px}
+  #trailer-summary{font-size:16px}
+  .film-links{font-size:15px;column-gap:14px}
   .hero{padding-bottom:25px}
   .section,.download{padding-block:48px}
   h3,summary{font-size:18px}.split{gap:14px}
   footer{gap:16px;flex-wrap:wrap}footer .logo{width:100%}
-  .cinema{margin:26px 0 16px}video{border-radius:12px}
+  .cinema{margin:26px 0 16px}video,#trailer .start-film{border-radius:12px}
   .catalog{display:grid;grid-template-columns:repeat(3,1fr);margin:26px auto 36px;gap:6px}
   .catalog button{flex-direction:column;border-radius:15px;font-size:14px;padding:9px 3px;line-height:1.2}
   .stage{aspect-ratio:1.12}

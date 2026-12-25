@@ -35,8 +35,16 @@ bun run site:preview
 - `README.md` is the main guide. Only its language list is generated. The other files are `docs/readme/README.<code>.md`, including an English quick guide.
 - The language registry and interface strings come from `src/locales`. Each line in `docs/guides.txt` contains a locale code, title, installation instructions, second-account example and tray behavior, separated by vertical bars. Update those sources and rerun `bun run docs:write`. Commit regenerated Markdown alongside the change.
 - The homepage template, CSS, tour and captures live in `docs/site`. To refresh the images on Windows with Edge and PowerShell installed, run `bun run docs:capture`. Playwright uses synthetic profiles and simulated desktop responses. Review the images before committing.
-- `tools/site.mjs` builds the site under `.local/site`. Serve this directory over HTTP to test directory links. The preview command prints a loopback URL.
-- Run `bun run site:test` with Edge installed to verify the interactive tour, navigation, responsive layout and localized pages at the GitHub project path.
+- `tools/site.mjs` builds the site under `.local/site`. The preview command mounts that directory at `/openswitch/` by default, or the path from `SITE_URL`. Open the printed loopback URL including its path. The preview returns 404 for missing assets.
+- Run `bun run site:test` with Edge installed to verify both players, captions, byte ranges, navigation, responsive layout and localized pages at the GitHub project path.
+
+### One-minute trailer
+
+The homepage and README use `docs/site/media/trailer-poster.jpg`. Run `node tools/trailer-poster.mjs` with Edge to rebuild it from the title frame at 5.95 seconds. Check the frame and the six icons when changing the cut. The poster is a static asset, so Pages needs no video renderer.
+
+Include the final `docs/showcase/Introducing-OpenSwitch.mp4`, its `docs/showcase/youtube/English.srt` captions and the poster in the website revision. The site build copies the master once and converts the English captions into WebVTT and an HTML transcript. It leaves the rest of the showcase directory out of the site. Check the duration, sound cues, file size label and transcript against any replacement master.
+
+Once the trailer is public, set the Pages workflow's repository variable `TRAILER_UPLOAD_DATE` to the verified first public date in `YYYY-MM-DD` format and rebuild. For a local check use the environment variable of the same name. An unset date is omitted from the trailer schema. Do not use the build date. The separate setup tour retains its own metadata.
 
 ### Rebuild the tour
 

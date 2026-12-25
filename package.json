@@ -16,7 +16,7 @@
     "site:build": "node tools/site.mjs",
     "site:check": "node tools/check-site.mjs",
     "site:test": "bun run site:build && bun run site:check && node tools/test-site.mjs",
-    "site:preview": "bun run site:build && vite preview --outDir .local/site --host 127.0.0.1"
+    "site:preview": "bun run site:build && vite preview --config tools/site-preview.mjs"
   },
   "dependencies": {
     "@fontsource-variable/geist": "^5.3.1",

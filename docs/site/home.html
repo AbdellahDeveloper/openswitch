@@ -23,22 +23,39 @@
         </svg>
         {{tiles}}
       </div>
-      <h1>All your accounts,<br><em>side by side.</em></h1>
-      <p>Run multiple profiles for Codex, Claude, Chrome and more on Windows. Keep each account’s sign-in, files and settings separate.</p>
+      <h1><span class="sr">OpenSwitch for Windows. </span>All your accounts,<br><em>side by side.</em></h1>
+      <p>OpenSwitch is an open-source profile manager for Windows. Run work and personal accounts in the same app with separate sign-ins and settings.</p>
       <div class="buttons">
         <a class="primary" href="{{releases}}">{{windows}} Download for Windows</a>
-        <a class="secondary" id="play" href="#tour">{{play}} Watch tour</a>
+        <a class="secondary" id="play" href="#trailer">{{play}} Watch trailer · 1 min</a>
       </div>
       <small>v{{version}} &nbsp;·&nbsp; Windows x64 &nbsp;·&nbsp; <a href="LICENSE.txt">MIT License</a></small>
     </div>
-    <figure class="screen">
-      <a href="media/profiles.png" aria-label="Enlarge the OpenSwitch workspace">
-        <img src="media/profiles.png" alt="OpenSwitch running Work and Personal Codex accounts with separate Claude and Chrome profiles" width="1770" height="1215" fetchpriority="high">
-      </a>
-    </figure>
+    <section id="trailer" class="wrap" aria-labelledby="trailer-title">
+      <h2 id="trailer-title" class="sr">Introducing OpenSwitch</h2>
+      <div class="cinema">
+        <button class="start-film" aria-label="Play Introducing OpenSwitch, 1 minute" hidden></button>
+        <video id="trailer-film" width="1920" height="1080" controls playsinline preload="none"
+          poster="media/trailer-poster.jpg" aria-labelledby="trailer-title" aria-describedby="trailer-summary">
+          <source src="media/introducing-openswitch.mp4" type="video/mp4">
+          <track kind="captions" src="media/introducing-openswitch.vtt" srclang="en" label="English">
+          <a href="media/introducing-openswitch.mp4">Watch Introducing OpenSwitch (MP4)</a>
+        </video>
+      </div>
+      <p id="trailer-summary">See how to run two profiles side by side and stop one while the other stays open.</p>
+      <div class="film-links">
+        <a href="media/introducing-openswitch.mp4">Direct MP4 · 22.7 MB</a>
+        <a href="#tour">44-second setup tour</a>
+        <a href="guide/en/">Installation guide</a>
+      </div>
+      <details class="transcript">
+        <summary>Trailer transcript and sound cues</summary>
+        {{transcript}}
+      </details>
+    </section>
   </section>
   <section id="tour" class="section wrap">
-    <p class="label">How it works &nbsp; / &nbsp; 44 seconds</p>
+    <p class="label">Setup tour &nbsp; / &nbsp; 44 seconds · Silent</p>
     <h2>From one <span>sign-in</span> to many.</h2>
     <div class="cinema">
       <video id="film" width="1600" height="900" controls playsinline preload="none" poster="media/poster.webp"
@@ -49,7 +66,15 @@
       </video>
       <button class="start-film" aria-label="Play OpenSwitch tour" hidden>{{play}}</button>
     </div>
-    <p id="description" class="sr">In this silent demo, choose Codex in Applications, create Work and start it. Stop the profile, rename it Studio and select Save &amp; Launch. Start Personal and Research to run three Codex sessions together. Preview Claude, Antigravity, Kimi Code and ZCode. Search for Japanese, then see French, Arabic and German. OpenSwitch supports 54 languages across 56 locale options, shown in three seconds. Overview lists all three running profiles.</p>
+    <div class="film-links">
+      <a href="media/tour.mp4">Setup tour MP4</a>
+      <a href="media/profiles.png">View the sample workspace</a>
+      <a href="#limitations">Profile limitations</a>
+    </div>
+    <details class="transcript">
+      <summary>Read the setup steps</summary>
+      <p id="description">In this silent demo, choose Codex in Applications, create Work and start it. Stop the profile, rename it Studio and select Save &amp; Launch. Start Personal and Research to run three Codex sessions together. Preview Claude, Antigravity, Kimi Code and ZCode. Search for Japanese, then see French, Arabic and German. OpenSwitch supports 54 languages across 56 locale options, shown in three seconds. Overview lists all three running profiles.</p>
+    </details>
   </section>
   <section class="band" id="apps">
     <div class="wrap section">
@@ -68,6 +93,7 @@
   </section>
   <section id="faq" class="section wrap split">
     <div><p class="label">FAQ</p><h2>Before you <br>download.</h2>
+    <p id="limitations">Install each app separately. Profiles share your Windows permissions, so files and credentials outside managed folders may be shared.</p>
     <a class="plain" href="guide/en/">Read the Windows guide {{arrow}}</a></div>
     <div>{{questions}}</div>
   </section>

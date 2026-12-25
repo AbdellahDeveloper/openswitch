@@ -5,6 +5,11 @@ const repo = process.env.GITHUB_REPOSITORY ? 'https://github.com/'+process.env.G
 const base = new URL((process.env.SITE_URL || 'https://abdellahdeveloper.github.io/openswitch').replace(/\/+$/,'')+'/')
 const releases = repo+'/releases'
 const {version}=json('src-tauri/tauri.conf.json')
+// Use the first public upload date, never the time of a preview or rebuild.
+const uploadDate=process.env.TRAILER_UPLOAD_DATE || undefined
+if(uploadDate && (!/^\d{4}-\d{2}-\d{2}$/.test(uploadDate) ||
+  !Number.isFinite(Date.parse(uploadDate)) || new Date(uploadDate).toISOString().slice(0,10)!==uploadDate))
+  throw Error('TRAILER_UPLOAD_DATE must be a valid YYYY-MM-DD date')
 const dir = '.local/site/'
 mkdirSync(dir+'media',{recursive:true})
 const write=(name,content)=>writeFileSync(dir+name,content)
@@ -15,6 +20,17 @@ copy('public/mark.svg','mark.svg')
 copy('LICENSE','LICENSE.txt')
 copy('node_modules/@fontsource-variable/outfit/files/outfit-latin-wght-normal.woff2','outfit.woff2')
 copy('public/notices/Outfit.txt','Outfit.txt')
+copy('docs/showcase/Introducing-OpenSwitch.mp4','media/introducing-openswitch.mp4')
+copy('docs/site/media/trailer-poster.jpg','media/trailer-poster.jpg')
+// The upload kit is the single source for timed captions and their readable transcript.
+const captions=read('docs/showcase/youtube/English.srt').trim().replaceAll('\r\n','\n')
+  .replace(/^(\d\d:\d\d:\d\d),(\d{3}) --> (\d\d:\d\d:\d\d),(\d{3})$/gm,'$1.$2 --> $3.$4')
+write('media/introducing-openswitch.vtt','WEBVTT\n\n'+captions+'\n')
+const transcript=captions.split('\n\n').map(cue=>{
+  const [,time,...lines]=cue.split('\n')
+  const [,minutes,seconds]=time.match(/^00:(\d\d):(\d\d)\.\d{3} --> /)
+  return `<p><time datetime="PT${minutes}M${seconds}S">${minutes}:${seconds}</time>${escape(lines.join(' '))}</p>`
+}).join('\n')
 
 const apps = {Codex:'Codex',Claude:'Claude',Chrome:'Google Chrome',Antigravity:'Google Antigravity',KimiCode:'Kimi Code',ZCode:'ZCode'}
 const questions=[
@@ -64,6 +80,11 @@ ${route?alternates:''}
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630">
 <meta name="twitter:card" content="summary_large_image">
+${route?'':`<link rel="preload" as="image" href="media/trailer-poster.jpg" fetchpriority="high">`}
+<meta name="twitter:title" content="${escape(title)}">
+<meta name="twitter:description" content="${escape(description)}">
+<meta name="twitter:image" content="${share}">
+<meta name="twitter:image:alt" content="OpenSwitch · Windows x64">
 <link rel="icon" href="${root}mark.svg" type="image/svg+xml">
 <link rel="preload" href="${root}outfit.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="${root}style.css">
@@ -81,7 +102,7 @@ for(const file of Object.keys(apps)){
 }
 const positions=[['Codex',13.5,21.5,-12],['Antigravity',5.7,50,9],['KimiCode',18.4,80,-9],['Claude',86.5,21.5,11],['Chrome',94.3,50,-9],['ZCode',81.6,80,9]]
 const values={
-  ...icons,repo,releases,version,languages:links,
+  ...icons,repo,releases,version,languages:links,transcript,
   tiles:positions.map(([file,x,y,angle])=>`<div class="tile" style="--x:${x}%;--y:${y}%;--angle:${angle}deg"><img src="media/icon-${file}.png" alt=""></div>`).join(''),
   apps:Object.entries(apps).map(([file,name])=>`<button data-app="${file}" aria-pressed="${file==='Codex'}" aria-controls="sessions"><img src="media/icon-${file}.png" width="26" height="26" alt="">${name}</button>`).join('\n'),
   sessions:['Personal','Research','Studio'].map(name=>`<button class="session" type="button" aria-label="Enlarge ${name} profile" aria-haspopup="dialog" data-profile="${name}" data-front="${name==='Studio'}">
@@ -91,24 +112,29 @@ const values={
   questions:questions.map(([q,a])=>`<details><summary>${q}</summary><p>${a}</p></details>`).join('\n')
 }
 write('index.html',page({
-  title:'OpenSwitch — Multi-account manager for Windows | Codex, Claude & Chrome',
-  description:'Run multiple Codex, Claude, Chrome, Antigravity, Kimi Code and ZCode accounts side by side on Windows. Manage separate sign-ins, files and network settings.',
+  title:'OpenSwitch — Open-source multi-account manager for Windows',
+  description:'Run work and personal accounts side by side on Windows with OpenSwitch. Manage separate profiles for Codex, Claude, Chrome, Antigravity, Kimi Code and ZCode.',
   body:read('docs/site/home.html').replace(/\{\{(\w+)\}\}/g,(_,key)=>{
     if(!Object.hasOwn(values,key)) throw Error(key)
     return values[key]
   }),
   structured:{'@type':'SoftwareApplication',name:'OpenSwitch',operatingSystem:'Windows x64',applicationCategory:'UtilitiesApplication',
     softwareVersion:version,license:base+'LICENSE.txt',downloadUrl:releases,screenshot:base+'media/profiles.png',image:share,
-    video:{'@type':'VideoObject',name:'OpenSwitch for Windows — from one sign-in to many',
-      description:'Create and edit a Codex profile, run three profiles together, preview other supported apps and switch languages in OpenSwitch.',
-      thumbnailUrl:base+'media/poster.webp',duration:'PT44S',contentUrl:base+'media/tour.mp4'},
+    video:[
+      {'@type':'VideoObject',name:'Introducing OpenSwitch',url:base+'#trailer',uploadDate,
+        description:'Run work and personal profiles side by side in six Windows apps, check Codex usage and stop one ZCode session while another stays open.',
+        thumbnailUrl:base+'media/trailer-poster.jpg',duration:'PT1M',contentUrl:base+'media/introducing-openswitch.mp4'},
+      {'@type':'VideoObject',name:'OpenSwitch setup tour',url:base+'#tour',
+        description:'Create and edit a Codex profile, run three profiles together, preview other supported apps and switch languages in OpenSwitch.',
+        thumbnailUrl:base+'media/poster.webp',duration:'PT44S',contentUrl:base+'media/tour.mp4'}
+    ],
     author:{'@type':'Person',name:'Abdellah El Idrissi'},sameAs:repo}
 }))
 for(const lang of routes){
   const {title,body,language,description}=guide(lang,true)
   const root='../../'
   mkdirSync(dir+lang.route,{recursive:true})
-  write(lang.route+'index.html',page({...lang,title:title+' | OpenSwitch',description,
+  write(lang.route+'index.html',page({...lang,title:title+' | OpenSwitch',description:`OpenSwitch · ${lang.name} — ${description}`,
     structured:{'@type':'TechArticle',headline:title,image:base+'media/profiles.png',about:{'@type':'SoftwareApplication',name:'OpenSwitch'}},
     body:`<header class="bar wrap">
 <a class="logo" href="${root}"><img src="${root}mark.svg" width="35" height="35" alt="">OpenSwitch</a>

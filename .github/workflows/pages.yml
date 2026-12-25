@@ -38,6 +38,7 @@ jobs:
       - run: bun run site:build && bun run site:check
         env:
           SITE_URL: ${{ steps.pages.outputs.base_url }}
+          TRAILER_UPLOAD_DATE: ${{ vars.TRAILER_UPLOAD_DATE }}
       - uses: actions/upload-pages-artifact@v4
         with:
           path: .local/site
