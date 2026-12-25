@@ -1,4 +1,5 @@
 //! Real apps require an explicit executable or "discover" and --ignored.
+mod common;
 use openswitch::{
     discovery::discover,
     runtime::{Job, Runtime},
@@ -151,6 +152,9 @@ fn all_recipes_start_distinct_trees() -> Result<()> {
         .map_err(err)?;
     assert!(built.success());
     for app in APPS {
+        if app == App::Codex && !common::codex_fixture_available() {
+            continue;
+        }
         pair(app, exe.clone(), false)?
     }
     Ok(())

@@ -1,3 +1,4 @@
+mod common;
 use openswitch::{runtime::Runtime, store::*};
 use std::{
     fs,
@@ -52,6 +53,9 @@ fn host() -> PathBuf {
 }
 #[test]
 fn codex_account_changes_stay_in_their_profile_across_restarts() {
+    if !common::codex_fixture_available() {
+        return;
+    }
     let (_tmp, mut s, draft) = prepare();
     let a = s.save(draft.clone()).unwrap();
     let b = s.save(draft).unwrap();
@@ -77,9 +81,17 @@ fn codex_account_changes_stay_in_their_profile_across_restarts() {
     check(&mut runtime, b, "second");
     runtime.stop_all(&s).unwrap();
 }
+// Keep exercising guardian and crash recovery even without a linked token.
+fn prepare_lifecycle() -> (TempDir, Store, Draft) {
+    let (tmp, store, mut draft) = prepare();
+    if !common::codex_fixture_available() {
+        draft.app = App::Claude;
+    }
+    (tmp, store, draft)
+}
 #[test]
 fn isolated_trees_and_guardian() {
-    let (_tmp, mut s, d) = prepare();
+    let (_tmp, mut s, d) = prepare_lifecycle();
     let a = s.save(d.clone()).unwrap();
     let b = s.save(d).unwrap();
     for id in [a, b] {
@@ -122,7 +134,7 @@ fn crashed_owner() {
 }
 #[test]
 fn force_gui_loss() {
-    let (_tmp, mut s, d) = prepare();
+    let (_tmp, mut s, d) = prepare_lifecycle();
     let a = s.save(d).unwrap();
     fs::write(s.path(a).join("home/fixture.enabled"), "").unwrap();
     let root = s.root.clone();
