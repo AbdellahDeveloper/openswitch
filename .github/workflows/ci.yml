@@ -27,3 +27,15 @@ jobs:
       - name: Build and test
         shell: pwsh
         run: ./tools/dev.ps1 test
+      - name: Upload Playwright failure diagnostics
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: playwright-failures-${{ github.run_attempt }}
+          path: |
+            .local/test-results/*/trace.zip
+            .local/test-results/*/test-failed-*.png
+            .local/test-results/*/error-context.md
+          include-hidden-files: true
+          if-no-files-found: ignore
+          retention-days: 3
