@@ -285,7 +285,7 @@ pub fn validate_args(args: &[String], app: App) -> Result<()> {
         if a.is_empty()||a=="--"||a.trim_start()!=a||a.encode_utf16().count()>8192||a.chars().any(char::is_control)
  ||(a.starts_with(['-','/'])&&("user-data-dir profile-directory proxy no-proxy inspect remote-debugging js-flags load-extension no-sandbox app utility type eval require ignore-certificate disable-web-security disk-cache-dir host-resolver allow-insecure disable-features enable-features disable-blink enable-blink".split_whitespace().any(|x|norm.starts_with(x))
  || matches!(key,"e"|"r")||app==App::KimiCode&&(norm.starts_with("screenshot-diagnostics")||key=="restore-lid-sleep-on-uninstall")
- ||app==App::Antigravity&&matches!(key,"password-store"|"use-mock-keychain"|"wsl-distro"))){return Err("Invalid argument or managed switch".into())}
+ ||app==App::Antigravity&&matches!(key,"password-store"|"use-mock-keychain"|"wsl-distro"|"extensions-dir"))){return Err("Invalid argument or managed switch".into())}
     }
     Ok(())
 }

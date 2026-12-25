@@ -1,0 +1,88 @@
+<header class="bar wrap">
+  <a class="logo" href="./"><img src="mark.svg" width="35" height="35" alt="">OpenSwitch</a>
+  <nav aria-label="Main">
+    <a href="#tour">How it works</a>
+    <a href="#apps">Supported apps</a>
+    <a href="#faq">FAQ</a>
+  </nav>
+  <div class="actions">
+    <a class="languages" href="#languages">{{globe}} English {{chevron}}</a>
+    <a class="github" href="{{repo}}">{{github}} GitHub {{arrow}}</a>
+  </div>
+</header>
+<main>
+  <section class="hero">
+    <div class="intro wrap">
+      <div class="orbit" aria-hidden="true">
+        <svg viewBox="0 0 1160 470" preserveAspectRatio="none">
+          <defs><g id="track" fill="#ff985e" stroke="#422719" stroke-width="2">
+            <path fill="none" stroke="#8e705e" stroke-width="1.5" stroke-dasharray="4 5" d="M157 101v82q0 24 24 24h40q24 0 24 24v239M66 235v58q0 22 22 22h56q22 0 22 22v133M213 377h50q26 0 26 26v67"/>
+            <circle cx="157" cy="163" r="4"/><circle cx="109" cy="315" r="4"/><circle cx="289" cy="412" r="4"/>
+          </g></defs>
+          <use href="#track"/><use href="#track" transform="translate(1160 0) scale(-1 1)"/>
+        </svg>
+        {{tiles}}
+      </div>
+      <h1>All your accounts,<br><em>side by side.</em></h1>
+      <p>Run multiple profiles for Codex, Claude, Chrome and more on Windows. Keep each account’s sign-in, files and settings separate.</p>
+      <div class="buttons">
+        <a class="primary" href="{{releases}}">{{windows}} Download for Windows</a>
+        <a class="secondary" id="play" href="#tour">{{play}} Watch tour</a>
+      </div>
+      <small>v{{version}} &nbsp;·&nbsp; Windows x64 &nbsp;·&nbsp; <a href="LICENSE.txt">MIT License</a></small>
+    </div>
+    <figure class="screen">
+      <a href="media/profiles.png" aria-label="Enlarge the OpenSwitch workspace">
+        <img src="media/profiles.png" alt="OpenSwitch running Work and Personal Codex accounts with separate Claude and Chrome profiles" width="1770" height="1215" fetchpriority="high">
+      </a>
+    </figure>
+  </section>
+  <section id="tour" class="section wrap">
+    <p class="label">How it works &nbsp; / &nbsp; 44 seconds</p>
+    <h2>From one <span>sign-in</span> to many.</h2>
+    <div class="cinema">
+      <video id="film" width="1600" height="900" controls playsinline preload="none" poster="media/poster.webp"
+        aria-label="OpenSwitch tour with sample Codex profiles and app interfaces" aria-describedby="description">
+        <source src="media/tour.mp4" type="video/mp4">
+        <source src="media/tour.webm" type="video/webm">
+        <a href="media/tour.mp4">Watch the MP4 tour</a>
+      </video>
+      <button class="start-film" aria-label="Play OpenSwitch tour" hidden>{{play}}</button>
+    </div>
+    <p id="description" class="sr">In this silent demo, choose Codex in Applications, create Work and start it. Stop the profile, rename it Studio and select Save &amp; Launch. Start Personal and Research to run three Codex sessions together. Preview Claude, Antigravity, Kimi Code and ZCode. Search for Japanese, then see French, Arabic and German. OpenSwitch supports 54 languages across 56 locale options, shown in three seconds. Overview lists all three running profiles.</p>
+  </section>
+  <section class="band" id="apps">
+    <div class="wrap section">
+      <p class="label">Supported apps</p>
+      <h2>One installation, separate profiles.</h2>
+      <div class="catalog" role="group" aria-label="Preview an app">{{apps}}</div>
+      <div class="stage" id="sessions" data-app="Codex" role="group" aria-label="Sample profiles running together">
+        {{sessions}}
+      </div>
+      <p class="status" aria-live="polite"><span>Codex</span> · 3 sample profiles</p>
+      <dialog id="preview" aria-labelledby="preview-title">
+        <div><strong id="preview-title"></strong><button aria-label="Close preview" autofocus>×</button></div>
+        <img alt="">
+      </dialog>
+    </div>
+  </section>
+  <section id="faq" class="section wrap split">
+    <div><p class="label">FAQ</p><h2>Before you <br>download.</h2>
+    <a class="plain" href="guide/en/">Read the Windows guide {{arrow}}</a></div>
+    <div>{{questions}}</div>
+  </section>
+  <section class="download">
+    <h2>Bring your accounts together.</h2>
+    <p>Choose the x64 setup file under Assets on GitHub Releases.</p>
+    <a href="{{releases}}" class="primary">{{windows}} Download for Windows</a>
+  </section>
+  <section class="wrap" id="languages">
+    <details><summary>{{globe}} Read the guide in your language <span>56</span></summary>
+      <div class="directory">{{languages}}</div>
+    </details>
+  </section>
+</main>
+<footer class="wrap"><a href="./" class="logo"><img src="mark.svg" width="27" height="27" alt="">OpenSwitch</a>
+  <a href="{{repo}}#readme">README</a><a href="{{repo}}/issues">Issues</a><a href="{{repo}}">GitHub {{arrow}}</a>
+</footer>
+<script defer src="tour.js"></script>

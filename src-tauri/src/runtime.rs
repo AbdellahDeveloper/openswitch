@@ -24,6 +24,10 @@ use std::{
 use uuid::Uuid;
 use windows_sys::Win32::{
     Foundation::*,
+    Security::{
+        GetTokenInformation, TokenElevation, TokenLinkedToken, TOKEN_ELEVATION, TOKEN_LINKED_TOKEN,
+        TOKEN_QUERY,
+    },
     System::{JobObjects::*, Threading::*},
 };
 fn os() -> String {
@@ -38,6 +42,45 @@ fn owned(raw: HANDLE) -> Result<OwnedHandle> {
     } else {
         Ok(unsafe { OwnedHandle::from_raw_handle(raw) })
     }
+}
+// When started elevated, ChatGPT relaunches via the Windows shell. The new
+// process retains --user-data-dir but loses CODEX_HOME and can escape our job.
+// Start with this user's standard token and the original environment instead.
+fn codex_launch_token() -> Result<Option<OwnedHandle>> {
+    let mut raw = null_mut();
+    let mut len = 0;
+    let mut elevation = TOKEN_ELEVATION::default();
+    let mut linked = TOKEN_LINKED_TOKEN::default();
+    unsafe {
+        if OpenProcessToken(GetCurrentProcess(), TOKEN_QUERY, &mut raw) == 0 {
+            return Err(os());
+        }
+        let current = owned(raw)?;
+        if GetTokenInformation(
+            current.as_raw_handle(),
+            TokenElevation,
+            (&mut elevation as *mut TOKEN_ELEVATION).cast(),
+            size_of::<TOKEN_ELEVATION>() as u32,
+            &mut len,
+        ) == 0
+        {
+            return Err(os());
+        }
+        if elevation.TokenIsElevated == 0 {
+            return Ok(None);
+        }
+        if GetTokenInformation(
+            current.as_raw_handle(),
+            TokenLinkedToken,
+            (&mut linked as *mut TOKEN_LINKED_TOKEN).cast(),
+            size_of::<TOKEN_LINKED_TOKEN>() as u32,
+            &mut len,
+        ) == 0
+        {
+            return Err(os());
+        }
+    }
+    owned(linked.LinkedToken).map(Some)
 }
 fn quote(s: &str) -> String {
     let mut r = String::from("\"");
@@ -184,10 +227,10 @@ impl Job {
         Ok(())
     }
     pub fn start(&self, p: &Plan) -> Result<Identity> {
-        self.spawn(p).map(|(id, _)| id)
+        self.spawn(p, None).map(|(id, _)| id)
     }
     pub fn run_chrome_helper(&self, p: &Plan) -> Result<()> {
-        let (_, process) = self.spawn(p)?;
+        let (_, process) = self.spawn(p, None)?;
         let mut code = u32::MAX;
         let ok = unsafe {
             WaitForSingleObject(process.as_raw_handle(), 2000) == WAIT_OBJECT_0
@@ -206,7 +249,7 @@ impl Job {
             })
         }
     }
-    fn spawn(&self, p: &Plan) -> Result<(Identity, OwnedHandle)> {
+    fn spawn(&self, p: &Plan, token: Option<&OwnedHandle>) -> Result<(Identity, OwnedHandle)> {
         let exe = p.exe.to_str().ok_or("Invalid executable path")?;
         let line = std::iter::once(exe)
             .chain(p.args.iter().map(String::as_str))
@@ -234,19 +277,34 @@ impl Job {
         let mut pi = PROCESS_INFORMATION::default();
         // No handles inherited. Never resume a target outside its assigned job.
         unsafe {
-            if CreateProcessW(
-                exe.as_ptr(),
-                cmd.as_mut_ptr(),
-                null(),
-                null(),
-                0,
-                CREATE_SUSPENDED | CREATE_UNICODE_ENVIRONMENT | CREATE_NO_WINDOW,
-                env.as_ptr().cast(),
-                cwd.as_ptr(),
-                &si,
-                &mut pi,
-            ) == 0
-            {
+            let flags = CREATE_SUSPENDED | CREATE_UNICODE_ENVIRONMENT | CREATE_NO_WINDOW;
+            let created = if let Some(token) = token {
+                CreateProcessWithTokenW(
+                    token.as_raw_handle(),
+                    0,
+                    exe.as_ptr(),
+                    cmd.as_mut_ptr(),
+                    flags,
+                    env.as_ptr().cast(),
+                    cwd.as_ptr(),
+                    &si,
+                    &mut pi,
+                )
+            } else {
+                CreateProcessW(
+                    exe.as_ptr(),
+                    cmd.as_mut_ptr(),
+                    null(),
+                    null(),
+                    0,
+                    flags,
+                    env.as_ptr().cast(),
+                    cwd.as_ptr(),
+                    &si,
+                    &mut pi,
+                )
+            };
+            if created == 0 {
                 return Err(os());
             }
             let process = owned(pi.hProcess)?;
@@ -447,7 +505,15 @@ impl Runtime {
         }
         let _final = approved(&p.executable, &p.hash)?;
         let job = Job::create(run, "app")?;
-        let root = job.start(&plan)?;
+        let root = if p.app == App::Codex {
+            let launch =
+                |token: Option<OwnedHandle>| job.spawn(&plan, token.as_ref()).map(|(id, _)| id);
+            codex_launch_token().and_then(launch).map_err(|e| format!(
+                "Could not start an isolated ChatGPT profile. Restart OpenSwitch without administrator privileges. ({e})"
+            ))?
+        } else {
+            job.start(&plan)?
+        };
         sleep(Duration::from_millis(800));
         if job.active()? == 0 {
             return Err("Application exited immediately".into());
@@ -553,13 +619,24 @@ fn known_bash_link(root: &Path, p: &Path, bash: &Path) -> bool {
     if version.len() != 64 || !version.bytes().all(|v| v.is_ascii_hexdigit()) {
         return false;
     }
+    points_to(p, &bash.join(leaf))
+}
+// WinINet creates this legacy alias when ChatGPT initializes a private home.
+// Allow only the exact sibling target within the same profile.
+fn cache_alias(root: &Path) -> PathBuf {
+    root.join("home/AppData/Local/Microsoft/Windows/INetCache/Content.IE5")
+}
+fn known_cache_link(root: &Path, p: &Path) -> bool {
+    p == cache_alias(root) && points_to(p, &p.with_file_name("IE"))
+}
+fn points_to(p: &Path, expected: &Path) -> bool {
     let Ok(target) = fs::read_link(p) else {
         return false;
     };
     let Some(raw) = target.to_str() else {
         return false;
     };
-    let expected = bash.join(leaf).to_string_lossy().replace('/', r"\");
+    let expected = expected.to_string_lossy().replace('/', r"\");
     raw.strip_prefix(r"\\?\")
         .unwrap_or(raw)
         .eq_ignore_ascii_case(&expected)
@@ -567,7 +644,7 @@ fn known_bash_link(root: &Path, p: &Path, bash: &Path) -> bool {
 fn erase_tree(path: &Path, bash: Option<&Path>) -> Result<()> {
     fn validate(root: &Path, p: &Path, bash: Option<&Path>) -> Result<()> {
         if let Err(e) = guard(p) {
-            if bash.is_some_and(|b| known_bash_link(root, p, b)) {
+            if known_cache_link(root, p) || bash.is_some_and(|b| known_bash_link(root, p, b)) {
                 return Ok(());
             }
             return Err(e);
@@ -585,6 +662,12 @@ fn erase_tree(path: &Path, bash: Option<&Path>) -> Result<()> {
         validate(path, path, bash)?;
         if !path.try_exists().map_err(err)? {
             return Ok(());
+        }
+        // Windows denies directory listing on the compatibility junction.
+        // Unlink it without enumerating it, after validating the whole tree.
+        let alias = cache_alias(path);
+        if known_cache_link(path, &alias) {
+            fs::remove_dir(alias).map_err(err)?;
         }
         match fs::remove_dir_all(path) {
             Ok(()) => return Ok(()),
@@ -621,6 +704,28 @@ mod tests {
         releasing.join().unwrap();
         assert!(!path.exists());
     }
+    fn junction(link: &Path, target: &Path) {
+        let result=Command::new("powershell.exe").args(["-NoProfile","-NonInteractive","-Command","New-Item -ItemType Junction -Path $env:TEST_LINK -Target $env:TEST_DIR -ErrorAction Stop | Out-Null"])
+            .env("TEST_LINK",link).env("TEST_DIR",target).creation_flags(CREATE_NO_WINDOW).status().unwrap();
+        assert!(result.success());
+    }
+    #[test]
+    fn cache_junction_must_stay_in_the_profile() {
+        let tmp = tempfile::tempdir().unwrap();
+        let root = tmp.path().join("profile");
+        let cache = root.join("home/AppData/Local/Microsoft/Windows/INetCache");
+        let link = cache.join("Content.IE5");
+        let outside = tmp.path().join("IE");
+        fs::create_dir_all(cache.join("IE")).unwrap();
+        fs::create_dir(&outside).unwrap();
+        junction(&link, &outside);
+        assert!(erase_tree(&root, None).is_err());
+        fs::remove_dir(&link).unwrap();
+        junction(&link, &cache.join("IE"));
+        erase_tree(&root, None).unwrap();
+        assert!(!root.exists());
+        assert!(outside.exists());
+    }
     #[test]
     fn shell_junctions_are_never_followed() {
         let temp = tempfile::tempdir().unwrap();
@@ -635,9 +740,7 @@ mod tests {
         fs::create_dir_all(&target).unwrap();
         fs::write(target.join("outside"), "safe").unwrap();
         let link = usr.join("lib");
-        let result=Command::new("powershell.exe").args(["-NoProfile","-NonInteractive","-Command","New-Item -ItemType Junction -Path $env:TEST_LINK -Target $env:TEST_DIR -ErrorAction Stop | Out-Null"])
-            .env("TEST_LINK",&link).env("TEST_DIR",&target).creation_flags(CREATE_NO_WINDOW).status().unwrap();
-        assert!(result.success());
+        junction(&link, &target);
         assert!(erase_tree(&root, None).is_err());
         assert!(erase_tree(&root, Some(temp.path())).is_err());
         assert!(link.exists());

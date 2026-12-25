@@ -1,11 +1,15 @@
 import languages from '../../src/locales/languages.json' with {type:'json'}
 import {expect,test,type Page} from '@playwright/test'
-async function desktop(page:Page,locked=false,profileCount=0){
- await page.addInitScript(({locked,profileCount})=>{
+async function desktop(page:Page,locked=false,profileCount=0,paired=false){
+ await page.addInitScript(({locked,profileCount,paired})=>{
  let profiles:any[]=Array.from({length:profileCount},(_,i)=>({
    name:'Profile '+(i+1),id:String(i),app:'Codex',status:'Stopped',created:i,revision:1,
    executable:'D:\\Custom\\ChatGPT.exe',hash:'C'.repeat(64),route:{kind:'System'},path:'D:\\test',color:'#171717',arguments:[]
  }))
+ if(paired){
+   Object.assign(profiles[0],{browser:'chrome',status:'Running',run:'codex-run'})
+   profiles.push({...profiles[0],app:'Chrome',id:'chrome',run:'chrome-run',executable:'D:\\Custom\\Chrome.exe'})
+ }
  let readings=0,custom:string|undefined
  Object.assign(window,{isTauri:true,__TAURI_INTERNALS__:{metadata:{currentWindow:{label:'main'}},
  transformCallback:(callback:unknown)=>callback,invoke:async(cmd:string,data:any)=>{
@@ -62,9 +66,18 @@ async function desktop(page:Page,locked=false,profileCount=0){
  if(action==='history')return (window as any).historyEvents??[{id:'abc',action:'created',at:123456}]
  }
  }})
- },{locked,profileCount})
+ },{locked,profileCount,paired})
  await page.goto('/')
 }
+test('a paired Chrome profile keeps one working Codex usage panel',async({page})=>{
+ await desktop(page,false,1,true)
+ await page.getByText('Profile 1',{exact:true}).first().click()
+ await expect(page.getByRole('button',{name:'Open link in Chrome'})).toBeEnabled()
+ await page.getByRole('button',{name:'Monitor usage'}).click()
+ await page.getByRole('button',{name:'Approve helper'}).click()
+ await expect(page.getByText('Usage · remaining',{exact:true})).toHaveCount(1)
+ await expect(page.getByText('60%',{exact:true})).toBeVisible()
+})
 test('declines access without desktop IPC',async({page})=>{
  await page.goto('/')
  await expect(page.getByRole('alert')).toContainText('Windows app')

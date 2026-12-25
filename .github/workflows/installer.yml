@@ -1,0 +1,26 @@
+name: Windows installer
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  package:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: oven-sh/setup-bun@v2
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          toolchain: stable-x86_64-pc-windows-msvc
+      - name: Build and checksum x64 installer
+        shell: pwsh
+        run: ./tools/release.ps1
+      - uses: actions/upload-artifact@v4
+        with:
+          name: OpenSwitch-Windows-x64
+          path: |
+            release/*_x64-setup.exe
+            release/*_x64-setup.exe.sha256
+          if-no-files-found: error

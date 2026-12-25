@@ -51,6 +51,33 @@ fn host() -> PathBuf {
     PathBuf::from(env!("CARGO_BIN_EXE_openswitch"))
 }
 #[test]
+fn codex_account_changes_stay_in_their_profile_across_restarts() {
+    let (_tmp, mut s, draft) = prepare();
+    let a = s.save(draft.clone()).unwrap();
+    let b = s.save(draft).unwrap();
+    let mut runtime = Runtime::default();
+    for (id, account) in [(a, "first"), (b, "second")] {
+        let home = s.path(id).join("home");
+        fs::write(home.join("fixture.enabled"), "").unwrap();
+        fs::write(home.join(".codex/account.fixture"), account).unwrap();
+    }
+    let check = |runtime: &mut Runtime, id, expected: &str| {
+        let observed = s.path(id).join("home/observed.fixture");
+        runtime.start(&s, id, &host()).unwrap();
+        wait(&observed);
+        assert_eq!(fs::read_to_string(&observed).unwrap(), expected);
+        fs::remove_file(observed).unwrap();
+    };
+    check(&mut runtime, a, "first");
+    check(&mut runtime, b, "second");
+    runtime.stop(&s, a).unwrap();
+    fs::write(s.path(a).join("home/.codex/account.fixture"), "changed").unwrap();
+    check(&mut runtime, a, "changed");
+    runtime.stop(&s, b).unwrap();
+    check(&mut runtime, b, "second");
+    runtime.stop_all(&s).unwrap();
+}
+#[test]
 fn isolated_trees_and_guardian() {
     let (_tmp, mut s, d) = prepare();
     let a = s.save(d.clone()).unwrap();

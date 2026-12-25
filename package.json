@@ -2,13 +2,21 @@
   "name": "openswitch",
   "private": true,
   "version": "0.1.0",
+  "license": "MIT",
   "type": "module",
   "scripts": {
     "build": "bun run check && vite build",
     "dev": "bun run tauri dev",
     "tauri": "tauri",
     "check": "tsc --noEmit",
-    "e2e": "playwright test"
+    "e2e": "playwright test",
+    "docs:write": "node tools/readmes.mjs",
+    "docs:check": "node tools/readmes.mjs --check",
+    "docs:capture": "bun run build && node tools/capture-docs.mjs && node tools/social-card.mjs && powershell.exe -NoProfile -File tools/record-gif.ps1",
+    "site:build": "node tools/site.mjs",
+    "site:check": "node tools/check-site.mjs",
+    "site:test": "bun run site:build && bun run site:check && node tools/test-site.mjs",
+    "site:preview": "bun run site:build && vite preview --outDir .local/site --host 127.0.0.1"
   },
   "dependencies": {
     "@fontsource-variable/geist": "^5.3.1",

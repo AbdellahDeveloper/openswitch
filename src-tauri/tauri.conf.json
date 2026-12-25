@@ -25,7 +25,16 @@
     }
   },
   "bundle": {
-    "active": true, "resources":["tools/xray.exe","tools/LICENSE","tools/SOURCE.txt"],
+    "active": true,
+    "resources": {
+      "../LICENSE": "LICENSE.txt",
+      "../public/notices/Geist.txt": "notices/Geist.txt",
+      "../public/notices/Outfit.txt": "notices/Outfit.txt",
+      "../public/notices/shadcn.txt": "notices/shadcn.txt",
+      "tools/xray.exe": "tools/xray.exe",
+      "tools/LICENSE": "tools/LICENSE",
+      "tools/SOURCE.txt": "tools/SOURCE.txt"
+    },
     "targets": [
       "nsis"
     ],

@@ -12,6 +12,13 @@ fn main() {
         .unwrap_or_else(|_| "0".into())
         .parse::<usize>()
         .unwrap();
+    if depth == 2 && dir.join(".codex/account.fixture").exists() {
+        // Model the app server resolving its account independently of Chromium.
+        let codex = std::path::PathBuf::from(std::env::var_os("CODEX_HOME").unwrap());
+        assert_eq!(codex, dir.join(".codex"));
+        let account = fs::read(codex.join("account.fixture")).unwrap();
+        fs::write(dir.join("observed.fixture"), account).unwrap();
+    }
     fs::write(dir.join(format!("node-{depth}")), process::id().to_string()).unwrap();
     let mut child = (depth < 2).then(|| {
         Command::new(std::env::current_exe().unwrap())

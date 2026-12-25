@@ -1,5 +1,5 @@
 use super::{recipe::*, store::*};
-use std::fs;
+use std::{fs, path::Path};
 use tempfile::{tempdir, TempDir};
 use uuid::Uuid;
 fn fixture() -> (TempDir, Store, Draft) {
@@ -147,6 +147,7 @@ fn switches_and_proxy() {
         "--e=abc",
         "--enable-features=x",
         "--password-store=y",
+        "--extensions-dir=x",
     ] {
         assert!(validate_args(&[s.into()], App::Antigravity).is_err())
     }
@@ -166,6 +167,36 @@ fn switches_and_proxy() {
         proxy("http://EXAMPLE.com:80/").unwrap(),
         "http://example.com"
     );
+}
+#[test]
+fn antigravity_ide_uses_private_extension_storage() {
+    let (tmp, mut s, mut d) = fixture();
+    d.app = App::Antigravity;
+    d.executable = tmp.path().join("Antigravity IDE.exe");
+    fs::write(&d.executable, "fixture").unwrap();
+    let resources = tmp.path().join("resources/app");
+    fs::create_dir_all(resources.join("out")).unwrap();
+    fs::write(resources.join("out/main.js"), []).unwrap();
+    fs::write(
+        resources.join("product.json"),
+        r#"{"applicationName":"other"}"#,
+    )
+    .unwrap();
+    assert!(s.save(d.clone()).is_err());
+    fs::write(
+        resources.join("product.json"),
+        r#"{"applicationName":"antigravity-ide"}"#,
+    )
+    .unwrap();
+    let id = s.save(d).unwrap();
+    let launch = plan(s.catalog.profile(id).unwrap(), s.path(id), None).unwrap();
+    assert!(launch.args.contains(&format!(
+        "--extensions-dir={}",
+        s.path(id)
+            .join(r"home\.antigravity-ide\extensions")
+            .display()
+    )));
+    assert!(!launch.env.contains_key("SSH_TTY"));
 }
 #[test]
 fn two_private_launch_plans_for_every_adapter() {
@@ -194,6 +225,22 @@ fn two_private_launch_plans_for_every_adapter() {
         let second = plan(s.catalog.profile(b).unwrap(), s.path(b), None).unwrap();
         assert_ne!(first.args[0], second.args[0]);
         assert_ne!(first.env["HOME"], second.env["HOME"]);
+        for (id, launch) in [(a, &first), (b, &second)] {
+            assert_eq!(
+                launch.args.iter().any(|arg| arg == "--do-not-de-elevate"),
+                app == App::Codex
+            );
+            if app == App::Codex {
+                assert_eq!(
+                    Path::new(&launch.env["CODEX_HOME"]),
+                    s.path(id).join("home/.codex")
+                );
+                assert_eq!(
+                    Path::new(&launch.env["CODEX_ELECTRON_USER_DATA_PATH"]),
+                    s.path(id).join("user-data")
+                );
+            }
+        }
         assert!(!first.env.contains_key("ALL_PROXY"));
         assert!(first.env.values().all(|s| !s.contains(&b.to_string())));
         if !matches!(app, App::Chrome | App::Claude) {

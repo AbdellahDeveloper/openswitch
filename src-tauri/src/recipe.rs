@@ -12,9 +12,25 @@ pub struct Plan {
     pub args: Vec<String>,
     pub env: BTreeMap<String, String>,
 }
+fn antigravity_ide(path: &Path) -> bool {
+    path.file_name()
+        .is_some_and(|n| n.eq_ignore_ascii_case("Antigravity IDE.exe"))
+}
 pub fn check_kind(kind: App, path: &Path) -> Result<()> {
     if kind == App::Antigravity {
         let parent = path.parent().ok_or("Application path missing")?;
+        if antigravity_ide(path) {
+            let app = parent.join("resources/app");
+            let product = crate::store::read_limited(&app.join("product.json"), 2097152)
+                .ok()
+                .and_then(|bytes| serde_json::from_slice::<serde_json::Value>(&bytes).ok());
+            if app.join("out/main.js").is_file()
+                && product.is_some_and(|p| p["applicationName"] == "antigravity-ide")
+            {
+                return Ok(());
+            }
+            return Err("Select the Antigravity desktop installation".into());
+        }
         if !path
             .file_name()
             .is_some_and(|n| n.eq_ignore_ascii_case("Antigravity.exe"))
@@ -82,6 +98,10 @@ pub fn plan(p: &Profile, root: PathBuf, managed: Option<u16>) -> Result<Plan> {
             ]
         }
         App::KimiCode => &[("KIMI_CODE_HOME", "home/.kimi-code")],
+        App::Antigravity if antigravity_ide(&p.executable) => {
+            guard(&root.join("home/.antigravity-ide"))?;
+            &[]
+        }
         App::Antigravity => {
             guard(&root.join("home/.gemini"))?;
             guard(&root.join("home/.agy-desktop-host"))?;
@@ -93,6 +113,17 @@ pub fn plan(p: &Profile, root: PathBuf, managed: Option<u16>) -> Result<Plan> {
         env.insert(k.into(), path(d));
     }
     let mut args = vec![format!("--user-data-dir={u}"), "--no-first-run".into()];
+    if p.app == App::Antigravity && antigravity_ide(&p.executable) {
+        args.push(format!(
+            "--extensions-dir={}",
+            path("home/.antigravity-ide/extensions")
+        ));
+    }
+    if p.app == App::Codex {
+        // Runtime starts ChatGPT with standard permissions. Keep the initial
+        // process so a shell relaunch cannot discard the private account home.
+        args.push("--do-not-de-elevate".into());
+    }
     let endpoint = match &p.route {
         Route::System => None,
         Route::Proxy { endpoint } => Some(proxy(endpoint)?),

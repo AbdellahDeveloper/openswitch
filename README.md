@@ -1,36 +1,117 @@
-# OpenSwitch
+<p align="center">
+  <img src="public/mark.svg" width="82" height="82" alt="">
+</p>
 
-A native Windows desktop application written in Rust and TypeScript. Tauri hosts a local React frontend with shadcn/ui components and Outfit. The app bundles Outfit and Geist locally and uses system fonts for additional scripts.
+<h1 align="center">OpenSwitch</h1>
 
-## Manual testing on Windows
+<p align="center">
+  <strong>Run multiple accounts side by side on Windows.</strong><br>
+  Give each profile its own sign-in, files, settings and network preferences.
+</p>
 
-After a local build, double-click **OpenSwitch.cmd** in the repository root. It starts the existing debug build without a development server. The launcher keeps profiles, temporary files and the embedded browser data under `.local` on this drive. Opening the executable directly uses the Windows default locations instead.
+<p align="center">
+  <a href="https://github.com/AbdellahDeveloper/openswitch/releases"><strong>Download for Windows x64</strong></a> ·
+  <a href="https://abdellahdeveloper.github.io/openswitch/">Website</a> ·
+  <a href="#your-first-two-profiles">Quick start</a> ·
+  <a href="#languages">56 localized guides</a> ·
+  <a href="docs/development.md">Developer guide</a>
+</p>
 
-1. Open **Applications** to check detected installations. Choose **New profile** under **Profiles**, select an installed app and review the executable.
-2. Create two profiles with different names. Start both, stop the first and check that the second stays open.
-3. Close the window and reopen it from the system tray. Use **Quit OpenSwitch** to stop all managed profiles and exit. Save any open work first.
+[![OpenSwitch shows work and personal Codex sessions, a Claude workspace and the matching Chrome profile](docs/site/media/profiles.png)](https://abdellahdeveloper.github.io/openswitch/#tour)
 
-If you launch OpenSwitch twice, **Close this window** leaves the first copy and its profiles running. **Quit other copy** stops its managed profiles and opens the workspace in the new window. Save your work first. If the first copy is an older build, quit it from the system tray and the new window will continue automatically.
+*Example workspace with sample accounts and usage readings. [Watch the 44-second tour](https://abdellahdeveloper.github.io/openswitch/#tour) · [MP4](docs/site/media/tour.mp4)*
 
-### Applications and profile details
+OpenSwitch is a desktop profile manager for **Codex, Claude, Google Chrome, Google Antigravity, Kimi Code and ZCode**. Use one installation of each app. Open a work account, start a personal one beside it, and stop either session independently from the Windows tray.
 
-In **Profiles**, click an application heading to collapse or expand all its profiles. Select a profile to open the details panel and use **×** to close it. **Additional info** shows the executable path and its approval status. If the file changed or is unavailable, choose **Review** on the stopped profile and check the executable before approving it.
+## Install
 
-To update a stopped profile, choose **Edit**. Switch between **Profile details**, **Application**, **Environment variables**, and **Network** in the sidebar. Your edits stay in the window as you switch tabs. Choose **Save** to keep the profile stopped or **Save & Launch** to start it with the new settings.
+1. Use an **x64 Windows PC** with the [Microsoft Edge WebView2 Runtime](https://developer.microsoft.com/microsoft-edge/webview2/). Install the desktop apps you want to manage separately.
+2. Open [GitHub Releases](https://github.com/AbdellahDeveloper/openswitch/releases). Under **Assets**, download the file ending in `_x64-setup.exe`. If no release has been posted yet, [build from source](#build-from-source).
+3. Run the installer and launch **OpenSwitch** with your normal Windows permissions. Change the display language or theme in **Settings → Appearance**.
 
-When no profiles are running, **Overview** shows the last profile you started that still exists in your recent activity. Select **Last opened** to start it again. If its executable has changed or is missing, the shortcut opens **Review**.
+<details>
+<summary>Check a downloaded installer against its published SHA-256</summary>
 
-### System tray
+Download the matching `.sha256` file to the same directory. From that folder in PowerShell, adjust the version to match your download.
 
-Right-click the tray icon to create or start a profile. **Start** keeps the manager in the tray. **Running profiles** shows active profiles and their monitored usage. Select one to see its details, or use **Stop** to choose a profile and confirm before stopping it. The menu hides groups with no available profiles.
+```powershell
+$file = 'OpenSwitch_0.1.0_x64-setup.exe'
+(Get-FileHash -Algorithm SHA256 $file).Hash -eq ((Get-Content "$file.sha256" -Raw) -split '\s+')[0]
+```
 
-Toggle **Do not disturb** to silence reset alerts. Change the usage periods and profile name visibility in **Settings**.
+Expect `True`. A checksum verifies that the files match. The current local build has no publisher signature.
 
-## Local development
+</details>
 
-Install Bun, stable Rust, the Windows linker for the selected toolchain and WebView2. The Windows GNU path uses MSYS2 UCRT64 and Windows GNU Rust. The default toolchain can also be MSVC on a build machine with Visual C++ tools and the Windows SDK.
+## Your first two profiles
 
-Run these commands from the repository root in PowerShell.
+Say you use one Codex account at work and another at home.
+
+1. Open **Applications** and select **Add profile** under **Codex**. You can also use **Profiles → New profile**. Check the executable before continuing.
+2. Name the profile **Work**, pick a color and leave **Network** on **System default**. Review the details, choose **Create profile**, then **Start**.
+3. Sign in inside the app. Repeat with a profile named **Personal** and your second account. If the sign-in page suggests the previous account, choose a different one there.
+4. Leave both open. After saving your work, select **Stop** beside one profile. The other keeps running.
+
+![Creating and launching a Codex profile named Freelance in OpenSwitch](docs/site/media/setup.gif)
+
+[View the app picker](docs/site/media/apps.png) · [View profile details](docs/site/media/create.png)
+
+**Already signed in through the Start menu?** Windows may show the ChatGPT executable (`ChatGPT.exe`) as **Codex** in OpenSwitch. Start the profile from OpenSwitch to use its `home\.codex` account files and `user-data` folder. The Start menu opens the regular Windows session.
+
+## Supported apps
+
+| App | What you can do |
+| --- | --- |
+| <img src="public/apps/Codex.png" width="22" alt=""> **Codex** | Keep separate account homes. Monitor remaining allowance for a signed-in profile. |
+| <img src="public/apps/Claude.png" width="22" alt=""> **Claude** | Run desktop profiles with separate user data. Live usage monitoring is unavailable. |
+| <img src="public/apps/Chrome.png" width="22" alt=""> **Google Chrome** | Keep browser storage separate and send links to a matching profile. |
+| <img src="public/apps/Antigravity.png" width="22" alt=""> **Google Antigravity** | Choose Desktop or IDE if both are installed. IDE profiles get separate extension folders. |
+| <img src="public/apps/KimiCode.png" width="22" alt=""> **Kimi Code** | Use a separate Kimi Code home and environment for each project. |
+| <img src="public/apps/ZCode.png" width="22" alt=""> **ZCode** | Keep desktop user data and session directories separate. |
+
+OpenSwitch checks common install locations, Windows App Paths and registered installer locations for Antigravity, Kimi Code and ZCode. Use **Browse** for portable copies. [See tested versions and verification scope](docs/verification.md).
+
+## Everyday workflows
+
+### Open links in the right Chrome account
+
+Create one desktop Chrome profile with the **same name and network route** as your source profile. Start both. In the source profile, choose **Open link in Chrome** and enter an HTTP or HTTPS address. Windows keeps its default browser. Chrome may save the address in history.
+
+### Check remaining Codex usage
+
+Sign in to the running Codex profile and select **Monitor usage**. Review the local helper path and fingerprint before approving it for this run. OpenSwitch checks every minute and keeps readings in memory. Use **Settings → Usage and alerts** to choose the tray periods, shorten profile names or mute reset alerts.
+
+| Browser pairing | Tray and alert preferences |
+| --- | --- |
+| [![Opening a link in Chrome Work](docs/site/media/chrome.png)](docs/site/media/chrome.png) | [![Dark mode and usage settings](docs/site/media/settings.png)](docs/site/media/settings.png) |
+
+### Keep sessions running in the tray
+
+Closing the window hides OpenSwitch. Right-click its tray icon to start a profile, inspect a running one or stop it. **Quit OpenSwitch** stops all managed profiles and their child processes. Save open work first.
+
+### Change an app, environment or route
+
+Stop the profile, select **Edit**, then choose **Save** or **Save & Launch**. You can import a `.env` file. Launch arguments are stored in plain text, so keep secrets out of them. After an app update, use **Review** to verify the changed executable before approving it.
+
+Network options include Windows defaults, HTTP, HTTPS and SOCKS5 proxies without credentials, and saved VLESS connections using the bundled Xray engine. Proxy checks contact `api.ipify.org`. Xray listens locally without authentication and makes recurring health checks. Apps can ignore proxy settings.
+
+## Where your data lives
+
+- Installed builds use `%LOCALAPPDATA%\OpenSwitch\Windows`. Select **Additional info** to see a profile’s folder, executable and approval status.
+- Removing a profile keeps its data folder by default. **Permanently delete the data folder** also erases its files.
+- Profiles share your Windows user permissions. Registry keys, Windows credentials, system services and files outside managed directories may be shared. Use separate Windows accounts when you need an operating-system security boundary.
+
+## Languages
+
+Choose your language below. Each guide uses the labels you’ll see in the app.
+
+<!-- languages -->
+[English](docs/readme/README.en.md) · [简体中文](docs/readme/README.zh-CN.md) · [繁體中文（台灣）](docs/readme/README.zh-TW.md) · [日本語](docs/readme/README.ja.md) · [한국어](docs/readme/README.ko.md) · [Español](docs/readme/README.es.md) · [Português (Brasil)](docs/readme/README.pt-BR.md) · [Français](docs/readme/README.fr.md) · [Deutsch](docs/readme/README.de.md) · [Русский](docs/readme/README.ru.md) · [العربية](docs/readme/README.ar.md) · [हिन्दी](docs/readme/README.hi.md) · [Italiano](docs/readme/README.it.md) · [Nederlands](docs/readme/README.nl.md) · [Polski](docs/readme/README.pl.md) · [Українська](docs/readme/README.uk.md) · [Türkçe](docs/readme/README.tr.md) · [Português (Portugal)](docs/readme/README.pt-PT.md) · [Svenska](docs/readme/README.sv.md) · [Norsk bokmål](docs/readme/README.nb.md) · [Dansk](docs/readme/README.da.md) · [Suomi](docs/readme/README.fi.md) · [Čeština](docs/readme/README.cs.md) · [Română](docs/readme/README.ro.md) · [Magyar](docs/readme/README.hu.md) · [Ελληνικά](docs/readme/README.el.md) · [Български](docs/readme/README.bg.md) · [Српски](docs/readme/README.sr.md) · [Hrvatski](docs/readme/README.hr.md) · [Slovenčina](docs/readme/README.sk.md) · [Català](docs/readme/README.ca.md) · [Bahasa Indonesia](docs/readme/README.id.md) · [Tiếng Việt](docs/readme/README.vi.md) · [ไทย](docs/readme/README.th.md) · [Bahasa Melayu](docs/readme/README.ms.md) · [Filipino](docs/readme/README.fil.md) · [বাংলা](docs/readme/README.bn.md) · [اردو](docs/readme/README.ur.md) · [தமிழ்](docs/readme/README.ta.md) · [తెలుగు](docs/readme/README.te.md) · [मराठी](docs/readme/README.mr.md) · [ગુજરાતી](docs/readme/README.gu.md) · [ಕನ್ನಡ](docs/readme/README.kn.md) · [മലയാളം](docs/readme/README.ml.md) · [नेपाली](docs/readme/README.ne.md) · [繁體中文（香港）](docs/readme/README.zh-HK.md) · [فارسی](docs/readme/README.fa.md) · [עברית](docs/readme/README.he.md) · [Azərbaycanca](docs/readme/README.az.md) · [Қазақша](docs/readme/README.kk.md) · [Oʻzbekcha](docs/readme/README.uz.md) · [ქართული](docs/readme/README.ka.md) · [Հայերեն](docs/readme/README.hy.md) · [Kiswahili](docs/readme/README.sw.md) · [Afrikaans](docs/readme/README.af.md) · [አማርኛ](docs/readme/README.am.md)
+<!-- /languages -->
+
+## Build from source
+
+Install Bun, stable Rust, WebView2 and a matching Windows linker. Use Visual C++ with the Windows SDK for MSVC, or MSYS2 UCRT64 with Windows GNU Rust. Run these commands from the repository root in PowerShell.
 
 ```powershell
 .\tools\dev.ps1 setup
@@ -38,45 +119,14 @@ Run these commands from the repository root in PowerShell.
 .\tools\dev.ps1 dev
 ```
 
-The helper sets temporary paths, the Bun install cache, Cargo home, the Cargo target directory, WebView2 storage and development data under `.local`. Run `.\tools\dev.ps1 build` to create `.local\target\debug\openswitch.exe`. Run `.\tools\dev.ps1 check` for the noninteractive checks. The full test suite needs a Windows desktop and Edge. One Cargo job is used to limit peak memory. The system manages its own paging file separately.
+For a standalone debug build, run `.\tools\dev.ps1 build` and double-click **OpenSwitch.cmd**. This development launcher stores profiles under `.local`. Use `.\tools\release.ps1` to package a Windows x64 installer and checksum.
 
-## Verification
+[Development and troubleshooting](docs/development.md) · [Packaging and GitHub Pages](docs/publishing.md) · [Windows verification](docs/verification.md) · [Report an issue](https://github.com/AbdellahDeveloper/openswitch/issues)
 
-- TypeScript strict checking and production frontend bundling run first.
-- Rust formatting, native compilation and tests run against the checked-in lockfile.
-- Bun unit tests validate client rules and configuration.
-- Playwright runs against the built frontend using Edge in a temporary context.
-- A synthetic process tree writes three process IDs under a generated fixture directory and exits on a marker. The native smoke test launches only this project's executable with an isolated WebView2 directory and checks a real IPC round trip.
-- CI uses a Windows runner. Development data and test output are excluded from Git.
+---
 
-## Live application checks
+## License
 
-Run `tools/test-apps.ps1` after setup. Supply an absolute executable path or the word `discover` per application. Only the requested applications are opened. Each application can contact its own services during startup. Run the tests on a disposable account if you need a clean Windows environment.
+OpenSwitch is available under the [MIT License](LICENSE). Copyright © 2026 Abdellah El Idrissi.
 
-```powershell
-.\tools\test-apps.ps1 -Chrome discover -Codex discover -Claude discover -ZCode discover -KimiCode discover -Antigravity discover
-```
-
-The suite starts two profiles per application in separate Windows jobs and checks for user data in both folders. It stops the first profile, verifies the second process survived, stops it and requests deletion of both test profiles. The Chrome test also exercises same-origin local storage and reloads in two desktop browsers started minimized. The tests use no account credentials and do not cover authenticated provider workflows. The Antigravity adapter targets the desktop application with the bundled language server.
-
-Ordinary tests use locally compiled process trees for all six launch recipes. Live tests are explicitly marked as ignored in that suite.
-
-## Browser pairing
-
-Give the source profile and one desktop Chrome profile the same name and network route. Start both. Select the source and choose **Open link in Chrome**. Cooperating tools can also invoke the profile’s `BROWSER` executable with a single HTTP or HTTPS address. The manager must be running. It checks membership in the source Windows job and refuses an ambiguous match, a changed executable or an inactive route. Windows default browser settings are unchanged.
-
-Chrome may store the URL in history. The operating system can expose command line arguments to tools with sufficient access. OpenSwitch does not write link text to the activity log. A successful handoff means Chrome accepted the request. It does not verify completion of a sign-in.
-
-## Usage monitoring
-
-After starting a Codex profile and signing in there, choose **Monitor usage**. Verify the local helper path and fingerprint before approving. OpenSwitch requests the remaining allowance every minute for that run. Disable monitoring in the profile inspector. A new run requires approval again. The tray period, displayed name length, sound and Do not disturb options are under **Settings**. Readings stay in memory. Claude usage has no live provider configured.
-
-To check the signed-out response using a detected Codex installation, run the following in the same PowerShell session after the development checks have set the build paths.
-
-```powershell
-cargo test --locked --manifest-path src-tauri/Cargo.toml -j1 --test usage -- --ignored
-```
-
-## Git workflow
-
-Start a branch from main for each feature. Keep implementation and tests together. Run the full verification suite before merging with `git merge --no-ff`. No upstream repository is required.
+[Application icons](docs/app-icons.md) belong to their respective owners. [Xray source and license](src-tauri/tools/SOURCE.txt) · [Font and UI notices](public/notices)

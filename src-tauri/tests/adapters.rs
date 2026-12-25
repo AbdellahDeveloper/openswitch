@@ -51,7 +51,10 @@ fn pair(app: App, exe: PathBuf, real: bool) -> Result<()> {
                 fs::write(home.join("fixture.enabled"), "").map_err(err)?;
             }
             let r = rt.start(&s, id, host)?;
-            let until = Instant::now() + Duration::from_secs(30);
+            // A cold ChatGPT profile also stages the bundled runtime before
+            // its account database becomes available.
+            let timeout = if real && app == App::Codex { 120 } else { 30 };
+            let until = Instant::now() + Duration::from_secs(timeout);
             let profile = s.path(id).join("user-data");
             loop {
                 let wrote = if real {
@@ -64,10 +67,27 @@ fn pair(app: App, exe: PathBuf, real: bool) -> Result<()> {
                 } else {
                     home.join("node-2").exists()
                 };
-                if wrote {
+                // A shell relaunch can preserve Chromium storage while losing
+                // CODEX_HOME. Require writes by both the desktop and app server.
+                let account_ready = !real
+                    || app != App::Codex
+                    || (home.join(".codex/.codex-global-state.json").is_file()
+                        && fs::read_dir(home.join(".codex"))
+                            .map_err(err)?
+                            .flatten()
+                            .any(|entry| {
+                                entry.path().extension().is_some_and(|ext| ext == "sqlite")
+                                    && entry.metadata().is_ok_and(|m| m.is_file() && m.len() > 0)
+                            }));
+                if wrote && account_ready {
                     break;
                 }
                 if Instant::now() > until || rt.status(&s, id)?.is_none() {
+                    if !account_ready {
+                        return Err(format!(
+                            "{app:?} {label} did not initialize its private CODEX_HOME"
+                        ));
+                    }
                     return Err(format!("{app:?} {label} missing isolated profile output"));
                 }
                 sleep(Duration::from_millis(200));

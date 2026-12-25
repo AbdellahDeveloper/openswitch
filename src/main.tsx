@@ -328,7 +328,7 @@ function Desktop({info}:{info:SystemInfo}){
     <span>{p.route.kind==='Vless'?'VLESS':p.route.kind==='System'?t('common.systemDefault'):t('common.proxy')}</span>
    </div>
    {needsReview(p)&&<Alert><AlertDescription>{status(p)==='Changed'?t('workspace.changed'):t('workspace.missing')}</AlertDescription></Alert>}
-   <Usage key={p.id+(p.run??'')} p={p} m={monitor}/>
+   <Usage key={'usage-'+p.id+(p.run??'')} p={p} m={monitor}/>
    {running(p)&&p.browser&&<BrowserPair key={p.id+p.run} profile={p} profiles={profiles} select={selectProfile}/>}
    <div className="flex items-center gap-2">
     <Button className="flex-1" variant="outline" size="sm" disabled={!!busy||p.status!=='Stopped'} onClick={()=>editor({existing:p})}><Pencil data-icon="inline-start"/>{t('common.edit')}</Button>

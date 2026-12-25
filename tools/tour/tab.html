@@ -1,0 +1,50 @@
+<!doctype html>
+<html lang="en">
+<meta charset="UTF-8">
+<style>
+  @font-face{font-family:Outfit;src:url(outfit.woff2)}
+  *{box-sizing:border-box}
+  body{margin:0;color:#fff;background:#161617;font:500 17px Outfit;overflow:hidden}
+  .tabs,.toolbar,.tab,.profile,.quick{display:flex;align-items:center}
+  .tabs{height:52px;padding:10px 20px 0 10px;gap:20px}
+  .tab{background:#28282a;border-radius:14px 14px 0 0;padding:0 20px;gap:11px;height:100%;width:285px;font-size:16px}
+  .tabs span,.toolbar span{margin-left:auto}
+  .tabs b,.toolbar b{font:24px "Segoe UI"}
+  .toolbar{background:#28282a;gap:20px;padding:9px 18px 13px;color:#ddd}
+  .address{background:#161617;color:#aaa;border-radius:50px;padding:8px 17px;flex:1;font-size:15px}
+  .profile{border-radius:22px;background:#161618;gap:7px;padding:4px 13px 4px 4px;font-size:15px}
+  i{display:grid;place-items:center;width:29px;height:29px;border-radius:50%;background:var(--accent);color:#151515;font-style:normal}
+  main{height:calc(100vh - 111px);display:flex;flex-direction:column;align-items:center;justify-content:center;position:relative;isolation:isolate;background:linear-gradient(160deg,#111116 8%,var(--shade) 98%)}
+  main:before,main:after{content:'';position:absolute;z-index:-1;inset:-35% 0% 20% -65%;transform:rotate(-35deg);background:radial-gradient(ellipse closest-side,transparent 56%,var(--shade) 84%,var(--accent) 93%,transparent 100%);filter:blur(25px);opacity:.65}
+  main:after{inset:25% -65% -70% 0%;transform:rotate(-39deg);opacity:1;filter:blur(16px)}
+  .time{font-weight:480;font-size:96px;letter-spacing:-6px;line-height:1}
+  h1{font-weight:500;font-size:32px;margin:10px auto 31px;letter-spacing:-1px}
+  .search{display:flex;align-items:center;gap:15px;padding:16px 23px;width:66%;font-size:18px;background:#0c0d13bf;color:#ddd;border:1px solid #ffffff42;border-radius:40px}
+  .quick{gap:30px;margin-top:35px;text-align:center}
+  .quick div{width:92px}
+  .quick b{display:grid;place-items:center;width:51px;height:51px;border-radius:18px;background:#ffffff20;border:1px solid #ffffff20;font-size:24px;font-weight:500;margin:0 auto 10px}
+</style>
+<div class="tabs"><div class="tab"><img src="chrome.png" width="21" alt="">New Tab<span>×</span></div><b>+</b><span>—　　 □　　 ×</span></div>
+<div class="toolbar"><b>←  →  ⟳</b><div class="address">Search or enter address</div><div class="profile"><i></i><span></span></div><b>⋮</b></div>
+<main>
+  <div class="time">09:41</div><h1></h1>
+  <div class="search"><svg height="21" width="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="10" cy="10" r="7"/><path d="M15 15l7 7"/></svg>Search the web</div>
+  <div class="quick"></div>
+</main>
+<script>
+  const {name,accent,shade,links} = JSON.parse(localStorage.getItem('profile'))
+  document.title = name
+  document.body.style.setProperty('--accent',accent)
+  document.body.style.setProperty('--shade',shade)
+  document.querySelector('i').textContent=name[0]
+  document.querySelector('.profile span').textContent=name
+  document.querySelector('h1').textContent=name
+  for (const label of links) {
+    const item=document.createElement('div')
+    const icon=document.createElement('b')
+    icon.textContent=label[0]
+    item.append(icon,label)
+    document.querySelector('.quick').append(item)
+  }
+</script>
+</html>
