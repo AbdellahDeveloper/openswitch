@@ -21,6 +21,43 @@ const APPS: [App; 6] = [
     App::Antigravity,
     App::KimiCode,
 ];
+// Check the live process independently of the launcher's alias selection.
+fn check_store_identity(pid: u32, exe: &Path) -> Result<()> {
+    use windows_sys::Win32::{
+        Foundation::{CloseHandle, ERROR_SUCCESS},
+        Storage::Packaging::Appx::GetPackageFullName,
+        System::Threading::{OpenProcess, PROCESS_QUERY_LIMITED_INFORMATION},
+    };
+    let Some(package) = exe.parent().and_then(Path::parent) else {
+        return Ok(());
+    };
+    if !exe.ends_with("app/ChatGPT.exe") || !package.join("AppxManifest.xml").is_file() {
+        return Ok(());
+    }
+    let mut buf = [0u16; 256];
+    let mut len = buf.len() as u32;
+    let code = unsafe {
+        let process = OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, 0, pid);
+        if process.is_null() {
+            return Err(err(std::io::Error::last_os_error()));
+        }
+        let code = GetPackageFullName(process, &mut len, buf.as_mut_ptr());
+        CloseHandle(process);
+        code
+    };
+    if code != ERROR_SUCCESS {
+        return Err(format!("Codex PID {pid} missing package identity ({code})"));
+    }
+    let actual = String::from_utf16_lossy(&buf[..len as usize - 1]);
+    if !package
+        .file_name()
+        .is_some_and(|name| name.eq_ignore_ascii_case(std::ffi::OsStr::new(&actual)))
+    {
+        return Err(format!("Unexpected Codex package {actual}"));
+    }
+    eprintln!("Codex PID {pid} package {actual}");
+    Ok(())
+}
 fn pair(app: App, exe: PathBuf, real: bool) -> Result<()> {
     let tmp = tempfile::tempdir().map_err(err)?;
     let mut s = Store::open(tmp.path().join("profiles"))?;
@@ -52,6 +89,9 @@ fn pair(app: App, exe: PathBuf, real: bool) -> Result<()> {
                 fs::write(home.join("fixture.enabled"), "").map_err(err)?;
             }
             let r = rt.start(&s, id, host)?;
+            if real && app == App::Codex {
+                check_store_identity(r.root.pid, &exe)?;
+            }
             // A cold ChatGPT profile also stages the bundled runtime before
             // its account database becomes available.
             let timeout = if real && app == App::Codex { 120 } else { 30 };

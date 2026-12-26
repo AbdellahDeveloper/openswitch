@@ -199,6 +199,30 @@ fn antigravity_ide_uses_private_extension_storage() {
     assert!(!launch.env.contains_key("SSH_TTY"));
 }
 #[test]
+fn store_codex_keeps_windows_alias_lookup_and_private_account_storage() {
+    let (_tmp, mut store, mut draft) = fixture();
+    draft.app = App::Codex;
+    let id = store.save(draft).unwrap();
+    let root = store.path(id);
+    let mut profile = store.catalog.profile(id).unwrap().clone();
+    profile.executable = Path::new(r"C:\Program Files\WindowsApps")
+        .join("OpenAI.Codex_26.1218.6710.0_x64__2p2nqsd0c76g0/app/ChatGPT.exe");
+    let launch = plan(&profile, root.clone(), None).unwrap();
+    for key in ["USERPROFILE", "HOMEDRIVE", "HOMEPATH"] {
+        assert_eq!(launch.env.get(key), std::env::var(key).ok().as_ref());
+    }
+    for (key, dir) in [
+        ("HOME", "home"),
+        ("CODEX_HOME", "home/.codex"),
+        ("CODEX_ELECTRON_USER_DATA_PATH", "user-data"),
+        ("APPDATA", "roaming"),
+        ("LOCALAPPDATA", "local"),
+        ("TEMP", "temp"),
+    ] {
+        assert_eq!(Path::new(&launch.env[key]), root.join(dir), "{key}");
+    }
+}
+#[test]
 fn two_private_launch_plans_for_every_adapter() {
     let (tmp, mut s, mut d) = fixture();
     for app in [

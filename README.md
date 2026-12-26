@@ -58,6 +58,10 @@ Say you use one Codex account at work and another at home.
 
 **Already signed in through the Start menu?** Windows may show the ChatGPT executable (`ChatGPT.exe`) as **Codex** in OpenSwitch. Start the profile from OpenSwitch to use its `home\.codex` account files and `user-data` folder. The Start menu opens the regular Windows session.
 
+**Skydive in Microsoft Store Codex** needs Windows package identity. Keep the installed `ChatGPT.exe` selected. OpenSwitch uses the package’s `chatgpt-desktop.exe` execution alias and checks that it starts the approved executable. If the alias is unavailable, check **App execution aliases** in Windows Settings. Restart the profile after updating OpenSwitch.
+
+Store Codex uses your Windows `USERPROFILE` to find the registered Skydive launcher. Windows known folders and Start menu shortcuts can therefore be shared. OpenSwitch still gives each profile its own `HOME`, `CODEX_HOME`, `APPDATA`, `LOCALAPPDATA` and Electron user data.
+
 ## Supported apps
 
 | App | What you can do |

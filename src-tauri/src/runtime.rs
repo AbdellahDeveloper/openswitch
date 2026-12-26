@@ -1,7 +1,7 @@
 //! One private named Windows job per run. The guardian keeps a second handle
 //! alive across GUI exits. A DPAPI receipt describes ownership, never a command.
 use crate::{
-    recipe::{plan, Plan},
+    recipe::{codex_package_name, plan, Plan},
     store::*,
     Result,
 };
@@ -28,6 +28,7 @@ use windows_sys::Win32::{
         GetTokenInformation, TokenElevation, TokenLinkedToken, TOKEN_ELEVATION, TOKEN_LINKED_TOKEN,
         TOKEN_QUERY,
     },
+    Storage::Packaging::Appx::GetPackageFullName,
     System::{JobObjects::*, Threading::*},
 };
 fn os() -> String {
@@ -81,6 +82,57 @@ fn codex_launch_token() -> Result<Option<OwnedHandle>> {
         }
     }
     owned(linked.LinkedToken).map(Some)
+}
+
+// Starting the Store executable directly loses the package identity required
+// by Skydive. Use the package-specific alias, never an alias found on PATH.
+struct CodexPackage<'a> {
+    name: &'a str,
+    alias: PathBuf,
+}
+impl<'a> CodexPackage<'a> {
+    fn resolve(exe: &'a Path) -> Result<Option<Self>> {
+        let Some(name) = codex_package_name(exe) else {
+            return Ok(None);
+        };
+        // Resolve against the Windows user's LocalAppData, before applying
+        // the child's private LOCALAPPDATA.
+        let alias = std::env::var_os("LOCALAPPDATA")
+            .map(PathBuf::from)
+            .filter(|p| p.is_absolute())
+            .ok_or("Missing local application data directory")?
+            .join(r"Microsoft\WindowsApps\OpenAI.Codex_2p2nqsd0c76g0\chatgpt-desktop.exe");
+        if fs::symlink_metadata(&alias).is_err() {
+            return Err("Codex launch alias unavailable. Check the chatgpt-desktop.exe app execution alias in Windows Settings.".into());
+        }
+        Ok(Some(Self { name, alias }))
+    }
+    // A Store update can retarget the alias between approval and launch.
+    // Check the suspended process against the exact image we locked and hashed.
+    fn verify(&self, process: HANDLE, expected: &str) -> Result<()> {
+        let mut buf = vec![0u16; 32768];
+        let mut len = buf.len() as u32;
+        let code = unsafe { GetPackageFullName(process, &mut len, buf.as_mut_ptr()) };
+        if code != ERROR_SUCCESS {
+            return Err(format!(
+                "Cannot verify Codex package identity (Windows error {code})"
+            ));
+        }
+        let package = String::from_utf16_lossy(&buf[..len as usize - 1]);
+        len = buf.len() as u32;
+        if unsafe { QueryFullProcessImageNameW(process, 0, buf.as_mut_ptr(), &mut len) } == 0 {
+            return Err(os());
+        }
+        let image = String::from_utf16_lossy(&buf[..len as usize]);
+        if !package.eq_ignore_ascii_case(self.name)
+            || !image.eq_ignore_ascii_case(&expected.replace('/', "\\"))
+        {
+            return Err(
+                "Codex package changed. Review the installed executable before launching.".into(),
+            );
+        }
+        Ok(())
+    }
 }
 fn quote(s: &str) -> String {
     let mut r = String::from("\"");
@@ -227,10 +279,10 @@ impl Job {
         Ok(())
     }
     pub fn start(&self, p: &Plan) -> Result<Identity> {
-        self.spawn(p, None).map(|(id, _)| id)
+        self.spawn(p, None, None).map(|(id, _)| id)
     }
     pub fn run_chrome_helper(&self, p: &Plan) -> Result<()> {
-        let (_, process) = self.spawn(p, None)?;
+        let (_, process) = self.spawn(p, None, None)?;
         let mut code = u32::MAX;
         let ok = unsafe {
             WaitForSingleObject(process.as_raw_handle(), 2000) == WAIT_OBJECT_0
@@ -249,7 +301,12 @@ impl Job {
             })
         }
     }
-    fn spawn(&self, p: &Plan, token: Option<&OwnedHandle>) -> Result<(Identity, OwnedHandle)> {
+    fn spawn(
+        &self,
+        p: &Plan,
+        token: Option<&OwnedHandle>,
+        package: Option<&CodexPackage<'_>>,
+    ) -> Result<(Identity, OwnedHandle)> {
         let exe = p.exe.to_str().ok_or("Invalid executable path")?;
         let line = std::iter::once(exe)
             .chain(p.args.iter().map(String::as_str))
@@ -268,7 +325,11 @@ impl Job {
             env.extend(wide(&format!("{k}={v}")));
         }
         env.push(0);
-        let exe = wide(exe);
+        // Keep the original executable as argv[0] and change only lpApplicationName.
+        let application = match package {
+            Some(pkg) => wide(pkg.alias.to_str().ok_or("Invalid Codex alias path")?),
+            None => wide(exe),
+        };
         let cwd = wide(p.cwd.to_str().ok_or("Invalid working directory")?);
         let si = STARTUPINFOW {
             cb: size_of::<STARTUPINFOW>() as u32,
@@ -282,7 +343,7 @@ impl Job {
                 CreateProcessWithTokenW(
                     token.as_raw_handle(),
                     0,
-                    exe.as_ptr(),
+                    application.as_ptr(),
                     cmd.as_mut_ptr(),
                     flags,
                     env.as_ptr().cast(),
@@ -292,7 +353,7 @@ impl Job {
                 )
             } else {
                 CreateProcessW(
-                    exe.as_ptr(),
+                    application.as_ptr(),
                     cmd.as_mut_ptr(),
                     null(),
                     null(),
@@ -309,6 +370,12 @@ impl Job {
             }
             let process = owned(pi.hProcess)?;
             let thread = owned(pi.hThread)?;
+            if let Some(pkg) = package {
+                if let Err(e) = pkg.verify(process.as_raw_handle(), exe) {
+                    TerminateProcess(process.as_raw_handle(), 1);
+                    return Err(e);
+                }
+            }
             if AssignProcessToJobObject(self.handle(), process.as_raw_handle()) == 0
                 || ResumeThread(thread.as_raw_handle()) == u32::MAX
             {
@@ -506,11 +573,11 @@ impl Runtime {
         let _final = approved(&p.executable, &p.hash)?;
         let job = Job::create(run, "app")?;
         let root = if p.app == App::Codex {
-            let launch =
-                |token: Option<OwnedHandle>| job.spawn(&plan, token.as_ref()).map(|(id, _)| id);
-            codex_launch_token().and_then(launch).map_err(|e| format!(
+            let package = CodexPackage::resolve(&plan.exe)?;
+            let token = codex_launch_token().map_err(|e| format!(
                 "Could not start an isolated ChatGPT profile. Restart OpenSwitch without administrator privileges. ({e})"
-            ))?
+            ))?;
+            job.spawn(&plan, token.as_ref(), package.as_ref())?.0
         } else {
             job.start(&plan)?
         };
@@ -684,6 +751,44 @@ fn erase_tree(path: &Path, bash: Option<&Path>) -> Result<()> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn codex_alias_only_for_the_store_desktop_entry() {
+        let name = "OpenAI.Codex_26.1218.6710.0_x64__2p2nqsd0c76g0";
+        let package = Path::new(r"D:\WindowsApps").join(name);
+        assert_eq!(
+            codex_package_name(&package.join("app/ChatGPT.exe")),
+            Some(name)
+        );
+        for other in [
+            package.join("app/resources/codex.exe"),
+            package.join("app/Codex.exe"),
+            PathBuf::from(r"C:\Programs\ChatGPT.exe"),
+            PathBuf::from(r"C:\WindowsApps\OpenAI.Codex_1_x64__other\app\ChatGPT.exe"),
+            Path::new(r"C:\Downloads")
+                .join(name)
+                .join("app/ChatGPT.exe"),
+        ] {
+            assert_eq!(codex_package_name(&other), None);
+        }
+    }
+    #[test]
+    fn codex_alias_without_package_identity_is_rejected_before_resume() {
+        let job = Job::create(Uuid::new_v4(), "app").unwrap();
+        let exe = std::env::current_exe().unwrap();
+        let package = CodexPackage {
+            name: "OpenAI.Codex_1_x64__2p2nqsd0c76g0",
+            alias: exe.clone(),
+        };
+        let plan = Plan {
+            exe,
+            cwd: std::env::current_dir().unwrap(),
+            args: vec!["--list".into()],
+            env: std::env::vars().collect(),
+        };
+        let error = job.spawn(&plan, None, Some(&package)).unwrap_err();
+        assert!(error.contains("package identity"), "{error}");
+        assert_eq!(job.active().unwrap(), 0);
+    }
     #[test]
     fn erase_waits_for_transient_sharing_violation() {
         use std::os::windows::fs::OpenOptionsExt;

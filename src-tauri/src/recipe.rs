@@ -42,6 +42,21 @@ pub fn check_kind(kind: App, path: &Path) -> Result<()> {
     }
     Ok(())
 }
+pub(crate) fn codex_package_name(exe: &Path) -> Option<&str> {
+    let app = exe.parent()?;
+    let package = app.parent()?;
+    let name = package.file_name()?.to_str()?;
+    let lower = name.to_ascii_lowercase();
+    (exe.file_name()?.eq_ignore_ascii_case("ChatGPT.exe")
+        && app.file_name()?.eq_ignore_ascii_case("app")
+        && package
+            .parent()?
+            .file_name()?
+            .eq_ignore_ascii_case("WindowsApps")
+        && lower.starts_with("openai.codex_")
+        && lower.ends_with("__2p2nqsd0c76g0"))
+    .then_some(name)
+}
 pub fn plan(p: &Profile, root: PathBuf, managed: Option<u16>) -> Result<Plan> {
     guard(&root)?;
     check_kind(p.app, &p.executable)?;
@@ -69,7 +84,11 @@ pub fn plan(p: &Profile, root: PathBuf, managed: Option<u16>) -> Result<Plan> {
     ] {
         env.insert(k.into(), path(d));
     }
-    if !matches!(p.app, App::Chrome | App::Claude) {
+    // Skydive resolves WindowsApps through the Windows known folders rooted
+    // at USERPROFILE. Keep the OS profile for Store Codex while HOME,
+    // CODEX_HOME and Electron storage remain private to this profile.
+    let store_codex = p.app == App::Codex && codex_package_name(&p.executable).is_some();
+    if !matches!(p.app, App::Chrome | App::Claude) && !store_codex {
         if home.as_bytes().get(1) != Some(&b':') {
             return Err("Private home requires a local drive".into());
         }
